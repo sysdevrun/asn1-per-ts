@@ -84,13 +84,12 @@ export function prepareForEncoding(
     case 'BIT STRING':
     case 'OCTET STRING': {
       const hex = value as string;
-      if (!hex) return new Uint8Array(0);
       const padded = hex.length % 2 ? hex + '0' : hex;
       const bytes = new Uint8Array(padded.length / 2);
       for (let i = 0; i < padded.length; i += 2) {
         bytes[i / 2] = parseInt(padded.slice(i, i + 2), 16);
       }
-      return bytes;
+      return schema.type === 'BIT STRING' ? { data: bytes, bitLength: hex.length * 4 } : bytes;
     }
     case 'CHOICE': {
       const choiceVal = value as { key: string; value: unknown };

@@ -29,6 +29,8 @@ Website only; the published package is unchanged.
 
 - Schema Explorer: recursive types can be filled in and encoded. They used to
   show as "not editable in form" and fail with an unresolved `$ref`.
+- Schema Explorer: BIT STRING values encode. The form passed the codec a bare
+  `Uint8Array` instead of `{ data, bitLength }`, so encoding always threw.
 
 ## [2.0.0] - 2026-09-29
 
