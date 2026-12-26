@@ -87,8 +87,8 @@ export default function App() {
           <section>
             <h2 className="text-xl font-semibold mb-4">Schema Explorer</h2>
             <p className="text-sm text-gray-600 mb-4">
-              Parse an ASN.1 module and interactively fill in values with constraint validation,
-              then encode to PER hex.
+              Parse an ASN.1 module, then fill in values with constraint validation and encode them
+              to PER hex, or generate TypeScript types and codecs from it.
             </p>
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <SchemaExplorer />

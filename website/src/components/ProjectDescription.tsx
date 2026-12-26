@@ -24,6 +24,7 @@ export default function ProjectDescription() {
             ['ENUMERATED', 'Indexed enumeration values'],
             ['BIT STRING', 'Arbitrary bit sequences'],
             ['OCTET STRING', 'Byte sequences'],
+            ['OBJECT IDENTIFIER', 'Dot-notation OIDs'],
             ['IA5String', 'ASCII character strings'],
             ['VisibleString', 'Printable character strings'],
             ['UTF8String', 'UTF-8 encoded strings'],
@@ -47,6 +48,15 @@ export default function ProjectDescription() {
           <li>Default value support in SEQUENCE fields</li>
           <li>Extension marker support for forward compatibility</li>
           <li>ASN.1 text notation parser (paste .asn files directly)</li>
+          <li>Encoded and decoded TypeScript types inferred from the schema</li>
+          <li>
+            <code className="text-xs">asn</code> builder DSL for writing schemas in TypeScript
+          </li>
+          <li>
+            TypeScript code generation from ASN.1, in the Schema Explorer below or with{' '}
+            <code className="text-xs">npx asn1-per-ts types</code>
+          </li>
+          <li>Recursive types</li>
         </ul>
 
         <h3 className="font-semibold text-gray-900 pt-2">Sister Project</h3>

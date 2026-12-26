@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { parseAsn1Module, convertModuleToSchemaNodes, SchemaCodec } from 'asn1-per-ts';
-import type { SchemaNode } from 'asn1-per-ts';
-import NodeEditor, { getInitialValue, prepareForEncoding } from './NodeEditor';
+import { parseAsn1Module, convertModuleToSchemaNodes, createCodecs } from 'asn1-per-ts';
+import type { SchemaRegistry } from 'asn1-per-ts';
+import NodeEditor, { SchemasContext, getInitialValue, prepareForEncoding } from './NodeEditor';
+import GeneratedTypes from './GeneratedTypes';
 
 const EXAMPLES = [
   {
@@ -49,12 +50,31 @@ Payload ::= CHOICE {
 
 END`,
   },
+  {
+    label: 'Recursive Type',
+    text: `RecursiveDemo DEFINITIONS AUTOMATIC TAGS ::= BEGIN
+
+Folder ::= SEQUENCE {
+    name IA5String (SIZE(1..30)),
+    read-only BOOLEAN DEFAULT FALSE,
+    children SEQUENCE (SIZE(0..5)) OF Folder
+}
+
+END`,
+  },
 ];
+
+const VIEWS = [
+  { id: 'form', label: 'Fill & Encode' },
+  { id: 'types', label: 'Generate TypeScript' },
+] as const;
 
 export default function SchemaExplorer() {
   const [asnText, setAsnText] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
-  const [schemas, setSchemas] = useState<Record<string, SchemaNode>>({});
+  const [schemas, setSchemas] = useState<SchemaRegistry>({});
+  const [moduleName, setModuleName] = useState('');
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('form');
   const [typeNames, setTypeNames] = useState<string[]>([]);
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [formValue, setFormValue] = useState<unknown>(null);
@@ -85,9 +105,10 @@ export default function SchemaExplorer() {
         return;
       }
       setSchemas(converted);
+      setModuleName(mod.name);
       setTypeNames(names);
       setSelectedType(names[0]);
-      setFormValue(getInitialValue(converted[names[0]]));
+      setFormValue(getInitialValue({ type: '$ref', ref: names[0] }, converted));
     } catch (e: unknown) {
       setParseError(e instanceof Error ? e.message : 'Parse failed');
     }
@@ -95,7 +116,7 @@ export default function SchemaExplorer() {
 
   const handleTypeSelect = (name: string) => {
     setSelectedType(name);
-    setFormValue(getInitialValue(schemas[name]));
+    setFormValue(getInitialValue({ type: '$ref', ref: name }, schemas));
     setHexOutput('');
     setEncodeError(null);
   };
@@ -108,10 +129,8 @@ export default function SchemaExplorer() {
   const handleEncode = () => {
     if (!selectedType || !schemas[selectedType]) return;
     try {
-      const schema = schemas[selectedType];
-      const prepared = prepareForEncoding(schema, formValue);
-      const codec = new SchemaCodec(schema);
-      const hex = codec.encodeToHex(prepared);
+      const prepared = prepareForEncoding(schemas[selectedType], formValue, schemas);
+      const hex = createCodecs(schemas)[selectedType].encodeToHex(prepared);
       setHexOutput(hex);
       setEncodeError(null);
     } catch (e: unknown) {
@@ -137,7 +156,8 @@ export default function SchemaExplorer() {
       </div>
 
       <p className="text-xs text-gray-500">
-        Paste an ASN.1 module below to generate an interactive form with constraint validation.
+        Paste an ASN.1 module below to fill in a form with constraint validation, or to generate
+        TypeScript types and codecs from it.
       </p>
 
       <textarea
@@ -156,12 +176,34 @@ export default function SchemaExplorer() {
         onClick={() => handleParse()}
         className="px-5 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 transition-colors"
       >
-        Parse & Build Form
+        Parse Module
       </button>
 
       {parseError && <p className="text-red-600 text-xs">{parseError}</p>}
 
       {typeNames.length > 0 && (
+        <div className="flex gap-4 border-b border-gray-200">
+          {VIEWS.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => setView(id)}
+              className={`pb-2 -mb-px text-sm font-medium border-b-2 transition-colors ${
+                view === id
+                  ? 'border-indigo-600 text-indigo-700'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {typeNames.length > 0 && view === 'types' && (
+        <GeneratedTypes schemas={schemas} moduleName={moduleName} />
+      )}
+
+      {typeNames.length > 0 && view === 'form' && (
         <div className="space-y-4">
           <div className="flex items-center gap-3 flex-wrap">
             <label className="text-sm font-medium text-gray-700">Select type:</label>
@@ -191,11 +233,13 @@ export default function SchemaExplorer() {
                 </span>
               </h3>
 
-              <NodeEditor
-                schema={selectedSchema}
-                value={formValue}
-                onChange={setFormValue}
-              />
+              <SchemasContext.Provider value={schemas}>
+                <NodeEditor
+                  schema={selectedSchema}
+                  value={formValue}
+                  onChange={setFormValue}
+                />
+              </SchemasContext.Provider>
 
               <div className="pt-3 border-t border-gray-100">
                 <button
