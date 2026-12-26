@@ -13,7 +13,22 @@ Releases before this file was added are documented in the
 
 ## [Unreleased]
 
-Nothing yet.
+Website only; the published package is unchanged.
+
+### Added
+
+- Schema Explorer: a "Generate TypeScript" view showing the types and codecs
+  `asn1-per-ts types` would emit for the parsed module, with copy and download.
+
+### Changed
+
+- The About panel covers the typed API, the `asn` DSL and code generation, and
+  lists `OBJECT IDENTIFIER` among the supported types.
+
+### Fixed
+
+- Schema Explorer: recursive types can be filled in and encoded. They used to
+  show as "not editable in form" and fail with an unresolved `$ref`.
 
 ## [2.0.0] - 2026-09-29
 

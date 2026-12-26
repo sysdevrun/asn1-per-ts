@@ -271,3 +271,11 @@ does changelog and readme up to date with the changes?
 ## Rework schema-parser.md and merge the pull request
 
 yes rework schema-parser.md too. Then merge the PR
+
+## Migrate the website to 2.0.0
+
+Does the website already been migrated for 2.0.0 ?
+
+(Proposed: resolve recursive schemas with `createCodecs`, refresh the About panel, add a Generate TypeScript tab to the Schema Explorer.)
+
+all three

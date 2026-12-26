@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { SchemaNode } from 'asn1-per-ts';
+import { createContext, useContext, useState } from 'react';
+import type { SchemaNode, SchemaRegistry } from 'asn1-per-ts';
 
 interface NodeEditorProps {
   schema: SchemaNode;
@@ -7,7 +7,25 @@ interface NodeEditorProps {
   onChange: (value: unknown) => void;
 }
 
-export function getInitialValue(schema: SchemaNode): unknown {
+/** Schemas of the parsed module, which `$ref` nodes are resolved against. */
+export const SchemasContext = createContext<SchemaRegistry>({});
+
+/**
+ * Build the value a form starts from.
+ *
+ * Returns null for a type with no finite value, such as a SEQUENCE that
+ * requires itself.
+ */
+export function getInitialValue(schema: SchemaNode, schemas: SchemaRegistry): unknown {
+  return buildInitialValue(schema, schemas, []) ?? null;
+}
+
+/** `visiting` holds the `$ref`s being expanded; undefined means no finite value. */
+function buildInitialValue(
+  schema: SchemaNode,
+  schemas: SchemaRegistry,
+  visiting: readonly string[]
+): unknown {
   switch (schema.type) {
     case 'BOOLEAN':
       return false;
@@ -26,31 +44,42 @@ export function getInitialValue(schema: SchemaNode): unknown {
       return '';
     case 'OBJECT IDENTIFIER':
       return '';
-    case 'CHOICE': {
-      const first = schema.alternatives[0];
-      return first
-        ? { key: first.name, value: getInitialValue(first.schema) }
-        : { key: '', value: null };
-    }
+    case 'CHOICE':
+      // The first alternative may be recursive (Expr ::= CHOICE { not Expr, ... }),
+      // so take the first one that terminates.
+      for (const alt of schema.alternatives) {
+        const value = buildInitialValue(alt.schema, schemas, visiting);
+        if (value !== undefined) return { key: alt.name, value };
+      }
+      return undefined;
     case 'SEQUENCE': {
       const obj: Record<string, unknown> = {};
       for (const field of schema.fields) {
         if (field.defaultValue !== undefined) continue;
         if (field.optional) continue;
-        obj[field.name] = getInitialValue(field.schema);
+        const value = buildInitialValue(field.schema, schemas, visiting);
+        if (value === undefined) return undefined;
+        obj[field.name] = value;
       }
       return obj;
     }
     case 'SEQUENCE OF':
       return [];
-    case '$ref':
-      return null;
+    case '$ref': {
+      const target = schemas[schema.ref];
+      if (!target || visiting.includes(schema.ref)) return undefined;
+      return buildInitialValue(target, schemas, [...visiting, schema.ref]);
+    }
     default:
       return null;
   }
 }
 
-export function prepareForEncoding(schema: SchemaNode, value: unknown): unknown {
+export function prepareForEncoding(
+  schema: SchemaNode,
+  value: unknown,
+  schemas: SchemaRegistry
+): unknown {
   switch (schema.type) {
     case 'BIT STRING':
     case 'OCTET STRING': {
@@ -70,7 +99,7 @@ export function prepareForEncoding(schema: SchemaNode, value: unknown): unknown 
       );
       return {
         key: choiceVal.key,
-        value: alt ? prepareForEncoding(alt.schema, choiceVal.value) : choiceVal.value,
+        value: alt ? prepareForEncoding(alt.schema, choiceVal.value, schemas) : choiceVal.value,
       };
     }
     case 'SEQUENCE': {
@@ -79,14 +108,18 @@ export function prepareForEncoding(schema: SchemaNode, value: unknown): unknown 
       const allFields = [...schema.fields, ...(schema.extensionFields ?? [])];
       for (const field of allFields) {
         if (field.name in seqVal) {
-          result[field.name] = prepareForEncoding(field.schema, seqVal[field.name]);
+          result[field.name] = prepareForEncoding(field.schema, seqVal[field.name], schemas);
         }
       }
       return result;
     }
     case 'SEQUENCE OF': {
       const arr = value as unknown[];
-      return arr.map((item) => prepareForEncoding(schema.item, item));
+      return arr.map((item) => prepareForEncoding(schema.item, item, schemas));
+    }
+    case '$ref': {
+      const target = schemas[schema.ref];
+      return target ? prepareForEncoding(target, value, schemas) : value;
     }
     default:
       return value;
@@ -513,6 +546,7 @@ function ChoiceEditor({
   value: { key: string; value: unknown };
   onChange: (v: { key: string; value: unknown }) => void;
 }) {
+  const schemas = useContext(SchemasContext);
   const allAlternatives = [
     ...schema.alternatives,
     ...(schema.extensionAlternatives ?? []),
@@ -524,7 +558,7 @@ function ChoiceEditor({
     const alt = allAlternatives.find((a) => a.name === newKey);
     onChange({
       key: newKey,
-      value: alt ? getInitialValue(alt.schema) : null,
+      value: alt ? getInitialValue(alt.schema, schemas) : null,
     });
   };
 
@@ -619,6 +653,7 @@ function SequenceFieldEditor({
   value: unknown;
   onChange: (v: unknown) => void;
 }) {
+  const schemas = useContext(SchemasContext);
   const hasDefault = field.defaultValue !== undefined;
   const isOptional = field.optional || isExtension;
   const isIncluded = value !== undefined;
@@ -628,7 +663,7 @@ function SequenceFieldEditor({
     if (isIncluded) {
       onChange(undefined);
     } else {
-      onChange(getInitialValue(field.schema));
+      onChange(getInitialValue(field.schema, schemas));
     }
   };
 
@@ -637,7 +672,7 @@ function SequenceFieldEditor({
     if (checked) {
       onChange(undefined);
     } else {
-      onChange(getInitialValue(field.schema));
+      onChange(getInitialValue(field.schema, schemas));
     }
   };
 
@@ -651,7 +686,7 @@ function SequenceFieldEditor({
     >
       <div className="flex items-center gap-2 mb-1 flex-wrap">
         <span className="text-sm font-medium text-gray-800">{field.name}</span>
-        <TypeBadge type={field.schema.type} />
+        <TypeBadge type={field.schema.type === '$ref' ? field.schema.ref : field.schema.type} />
         {isExtension && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded">ext</span>
         )}
@@ -690,7 +725,7 @@ function SequenceFieldEditor({
         <div className="pl-2">
           <NodeEditor
             schema={field.schema}
-            value={value ?? getInitialValue(field.schema)}
+            value={value ?? getInitialValue(field.schema, schemas)}
             onChange={onChange}
           />
         </div>
@@ -710,6 +745,7 @@ function SequenceOfEditor({
   value: unknown[];
   onChange: (v: unknown[]) => void;
 }) {
+  const schemas = useContext(SchemasContext);
   const canAdd =
     schema.fixedSize === undefined &&
     (schema.maxSize === undefined || value.length < schema.maxSize);
@@ -718,7 +754,7 @@ function SequenceOfEditor({
     (schema.minSize === undefined || value.length > schema.minSize);
 
   const handleAdd = () => {
-    onChange([...value, getInitialValue(schema.item)]);
+    onChange([...value, getInitialValue(schema.item, schemas)]);
   };
 
   const handleRemove = (index: number) => {
@@ -778,6 +814,16 @@ function SequenceOfEditor({
 // ---- Main NodeEditor ----
 
 export default function NodeEditor({ schema, value, onChange }: NodeEditorProps) {
+  const schemas = useContext(SchemasContext);
+
+  if (value === null && schema.type !== 'NULL') {
+    return (
+      <div className="text-xs text-amber-600 italic">
+        This type always contains itself, so it has no finite value
+      </div>
+    );
+  }
+
   switch (schema.type) {
     case 'BOOLEAN':
       return <BooleanEditor value={value as boolean} onChange={onChange} />;
@@ -851,12 +897,14 @@ export default function NodeEditor({ schema, value, onChange }: NodeEditorProps)
           onChange={onChange}
         />
       );
-    case '$ref':
-      return (
-        <div className="text-xs text-amber-600 italic">
-          Recursive type reference ({schema.ref}) - not editable in form
-        </div>
+    case '$ref': {
+      const target = schemas[schema.ref];
+      return target ? (
+        <NodeEditor schema={target} value={value} onChange={onChange} />
+      ) : (
+        <div className="text-xs text-amber-600 italic">Unresolved reference: {schema.ref}</div>
       );
+    }
     default:
       return (
         <div className="text-xs text-gray-400">
