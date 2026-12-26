@@ -301,3 +301,8 @@ yes open the PR and merge it once CI passes.
 ## Add a changeset to test a 2.1.0 release
 
 Can you create a changeset describing we now use this new npm library to release, so we test a 2.1.0 release
+
+## Merge the changeset and release 2.1.0
+
+yes open the PR and merge it once CI passes.
+Then merge the pr for a new release
