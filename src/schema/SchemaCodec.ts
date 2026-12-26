@@ -1,7 +1,7 @@
 import { BitBuffer } from '../BitBuffer.js';
 import { RawBytes } from '../RawBytes.js';
 import { Codec } from '../codecs/Codec.js';
-import { encodeValue } from '../helpers.js';
+import { encodeValue, toCompleteEncoding } from '../helpers.js';
 import { SchemaBuilder } from './SchemaBuilder.js';
 import type { SchemaNode, SchemaRegistry } from './SchemaNode.js';
 import type { Infer, InferInput, InferInputRaw, InferMetadata } from './Infer.js';
@@ -64,7 +64,7 @@ export class SchemaCodec<
   encode(value: InferInput<S, R>): Uint8Array {
     const buffer = BitBuffer.alloc();
     encodeValue(buffer, this._codec, value);
-    return buffer.toUint8Array();
+    return toCompleteEncoding(buffer);
   }
 
   /** Encode a value and return a RawBytes with exact bit-length. */
@@ -76,9 +76,7 @@ export class SchemaCodec<
 
   /** Encode a value and return hex string. */
   encodeToHex(value: InferInput<S, R>): string {
-    const buffer = BitBuffer.alloc();
-    encodeValue(buffer, this._codec, value);
-    return buffer.toHex();
+    return BitBuffer.from(this.encode(value)).toHex();
   }
 
   /** Decode a Uint8Array back to a value. */

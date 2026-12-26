@@ -1,8 +1,8 @@
 # TODO
 
 What is wrong or missing, most serious first. Checked on 2026-12-26 by running
-each case through the library. Encodings of supported types are tested against
-asn1tools and pycrate in `tests/interop/`.
+each case through the library. `tests/interop/` tests the encodings of supported
+types against asn1tools and pycrate.
 
 ## To verify
 
@@ -14,9 +14,10 @@ asn1tools and pycrate in `tests/interop/`.
 
 These throw.
 
-- Constrained `INTEGER` ranges wider than 32 bits. Values are JavaScript numbers,
-  so anything above 2^53 also needs `bigint`.
-- Lengths of 16384 or more, which PER splits into fragments.
+- Lengths of 16384 or more, which PER splits into fragments. This includes any
+  fixed size of 65536 or more.
+- `INTEGER` bounds beyond 2^53, such as `(0..18446744073709551615)`. Values are
+  JavaScript numbers, so this needs `bigint`.
 
 ## Unsupported ASN.1 notation
 

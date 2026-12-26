@@ -231,7 +231,7 @@ Key distinction: providing an empty array (`extensionFields: []`) marks the type
 
 ### Known limitations
 
-Integer ranges wider than 32 bits and lengths of 16384 or more are not supported. [TODO.md](./TODO.md) has the full list, including the ASN.1
+Lengths of 16384 or more and `INTEGER` bounds beyond 2^53 are not supported. [TODO.md](./TODO.md) has the full list, including the ASN.1
 notation the parser does not accept.
 
 ## Examples
@@ -259,6 +259,9 @@ npx tsc --noEmit     # Type-check without emitting
 # Run the CLI from source, without building
 npx tsx src/cli/main.ts types <in.asn> [out.ts]
 ```
+
+Encodings are tested against two other implementations, asn1tools and pycrate; see
+`tests/interop/`.
 
 Changes are recorded in [CHANGELOG.md](./CHANGELOG.md); releasing is described in
 [PUBLISH.md](./PUBLISH.md).

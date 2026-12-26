@@ -3,10 +3,8 @@ import { Codec } from './Codec.js';
 import type { DecodedNode } from './DecodedNode.js';
 import { primitiveDecodeWithMetadata } from './DecodedNode.js';
 import {
-  encodeConstrainedLength,
-  decodeConstrainedLength,
-  encodeUnconstrainedLength,
-  decodeUnconstrainedLength,
+  encodeSize,
+  decodeSize,
 } from '../helpers.js';
 
 export interface BitStringValue {
@@ -34,84 +32,12 @@ export class BitStringCodec implements Codec<BitStringValue> {
   }
 
   encode(buffer: BitBuffer, value: BitStringValue): void {
-    const { fixedSize, minSize, maxSize, extensible } = this.constraints;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        if (value.bitLength === fixedSize) {
-          buffer.writeBit(0);
-          this.writeBits(buffer, value, fixedSize);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, value.bitLength);
-          this.writeBits(buffer, value, value.bitLength);
-        }
-      } else {
-        if (value.bitLength !== fixedSize) {
-          throw new Error(`BIT STRING: expected ${fixedSize} bits, got ${value.bitLength}`);
-        }
-        this.writeBits(buffer, value, fixedSize);
-      }
-      return;
-    }
-
-    if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        if (value.bitLength >= minSize && value.bitLength <= maxSize) {
-          buffer.writeBit(0);
-          encodeConstrainedLength(buffer, value.bitLength, minSize, maxSize);
-          this.writeBits(buffer, value, value.bitLength);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, value.bitLength);
-          this.writeBits(buffer, value, value.bitLength);
-        }
-      } else {
-        if (value.bitLength < minSize || value.bitLength > maxSize) {
-          throw new Error(`BIT STRING length ${value.bitLength} out of range [${minSize}, ${maxSize}]`);
-        }
-        encodeConstrainedLength(buffer, value.bitLength, minSize, maxSize);
-        this.writeBits(buffer, value, value.bitLength);
-      }
-      return;
-    }
-
-    // Unconstrained
-    encodeUnconstrainedLength(buffer, value.bitLength);
+    encodeSize(buffer, value.bitLength, this.constraints, 'BIT STRING length');
     this.writeBits(buffer, value, value.bitLength);
   }
 
   decode(buffer: BitBuffer): BitStringValue {
-    const { fixedSize, minSize, maxSize, extensible } = this.constraints;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        if (extBit === 0) {
-          return this.readBitsValue(buffer, fixedSize);
-        }
-        const len = decodeUnconstrainedLength(buffer);
-        return this.readBitsValue(buffer, len);
-      }
-      return this.readBitsValue(buffer, fixedSize);
-    }
-
-    if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        if (extBit === 0) {
-          const len = decodeConstrainedLength(buffer, minSize, maxSize);
-          return this.readBitsValue(buffer, len);
-        }
-        const len = decodeUnconstrainedLength(buffer);
-        return this.readBitsValue(buffer, len);
-      }
-      const len = decodeConstrainedLength(buffer, minSize, maxSize);
-      return this.readBitsValue(buffer, len);
-    }
-
-    const len = decodeUnconstrainedLength(buffer);
-    return this.readBitsValue(buffer, len);
+    return this.readBitsValue(buffer, decodeSize(buffer, this.constraints));
   }
 
   private writeBits(buffer: BitBuffer, value: BitStringValue, count: number): void {

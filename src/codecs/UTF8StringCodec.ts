@@ -3,9 +3,9 @@ import { Codec } from './Codec.js';
 import type { DecodedNode } from './DecodedNode.js';
 import { primitiveDecodeWithMetadata } from './DecodedNode.js';
 import {
-  constrainedWholeNumberBitCount,
-  encodeConstrainedLength,
-  decodeConstrainedLength,
+  checkSize,
+  encodeSize,
+  decodeSize,
   encodeUnconstrainedLength,
   decodeUnconstrainedLength,
 } from '../helpers.js';
@@ -61,7 +61,7 @@ export class UTF8StringCodec implements Codec<string> {
       this._bitsPerChar = n <= 1 ? 0 : Math.ceil(Math.log2(n));
 
       // Characters are written as their own code when every code fits in the
-      // available bits, and as an index into the alphabet otherwise (X.691 30.5.4).
+      // available bits, and as an index into the alphabet otherwise (X.691 §27.5.4).
       const highest = this.effectiveAlphabetArray[n - 1].charCodeAt(0);
       const codesFit = highest < 2 ** this._bitsPerChar;
       this.charToCode = new Map(
@@ -102,7 +102,6 @@ export class UTF8StringCodec implements Codec<string> {
 
   private encodeKnownMultiplier(buffer: BitBuffer, value: string): void {
     const chars = [...value];
-    const { fixedSize, minSize, maxSize, extensible } = this.config;
 
     // Validate characters
     for (const ch of chars) {
@@ -111,84 +110,12 @@ export class UTF8StringCodec implements Codec<string> {
       }
     }
 
-    const charLen = chars.length;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        if (charLen === fixedSize) {
-          buffer.writeBit(0);
-          this.writeChars(buffer, chars);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, charLen);
-          this.writeChars(buffer, chars);
-        }
-      } else {
-        if (charLen !== fixedSize) {
-          throw new Error(`String length ${charLen} does not match fixed size ${fixedSize}`);
-        }
-        this.writeChars(buffer, chars);
-      }
-      return;
-    }
-
-    if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        if (charLen >= minSize && charLen <= maxSize) {
-          buffer.writeBit(0);
-          encodeConstrainedLength(buffer, charLen, minSize, maxSize);
-          this.writeChars(buffer, chars);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, charLen);
-          this.writeChars(buffer, chars);
-        }
-      } else {
-        if (charLen < minSize || charLen > maxSize) {
-          throw new Error(`String length ${charLen} out of range [${minSize}, ${maxSize}]`);
-        }
-        encodeConstrainedLength(buffer, charLen, minSize, maxSize);
-        this.writeChars(buffer, chars);
-      }
-      return;
-    }
-
-    // Unconstrained length
-    encodeUnconstrainedLength(buffer, charLen);
+    encodeSize(buffer, chars.length, this.config, 'String length');
     this.writeChars(buffer, chars);
   }
 
   private decodeKnownMultiplier(buffer: BitBuffer): string {
-    const { fixedSize, minSize, maxSize, extensible } = this.config;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        if (extBit === 0) {
-          return this.readChars(buffer, fixedSize);
-        }
-        const len = decodeUnconstrainedLength(buffer);
-        return this.readChars(buffer, len);
-      }
-      return this.readChars(buffer, fixedSize);
-    }
-
-    if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        if (extBit === 0) {
-          const len = decodeConstrainedLength(buffer, minSize, maxSize);
-          return this.readChars(buffer, len);
-        }
-        const len = decodeUnconstrainedLength(buffer);
-        return this.readChars(buffer, len);
-      }
-      const len = decodeConstrainedLength(buffer, minSize, maxSize);
-      return this.readChars(buffer, len);
-    }
-
-    const len = decodeUnconstrainedLength(buffer);
-    return this.readChars(buffer, len);
+    return this.readChars(buffer, decodeSize(buffer, this.config));
   }
 
   private writeChars(buffer: BitBuffer, chars: string[]): void {
@@ -218,19 +145,11 @@ export class UTF8StringCodec implements Codec<string> {
 
   /**
    * SIZE counts characters, so it says nothing about the number of octets and
-   * PER ignores it for UTF8String (X.691 30.6). It is only checked here.
+   * PER ignores it for UTF8String (X.691 §27). It is only checked here.
    */
   private encodeAsOctets(buffer: BitBuffer, value: string): void {
-    const { fixedSize, minSize, maxSize, extensible } = this.config;
-    const charLen = [...value].length;
-    const min = fixedSize ?? minSize ?? 0;
-    const max = fixedSize ?? maxSize ?? Infinity;
-    if (!extensible && (charLen < min || charLen > max)) {
-      throw new Error(
-        fixedSize !== undefined
-          ? `String length ${charLen} does not match fixed size ${fixedSize}`
-          : `String length ${charLen} out of range [${min}, ${max}]`
-      );
+    if (!this.config.extensible) {
+      checkSize([...value].length, this.config, 'String length');
     }
 
     const bytes = new TextEncoder().encode(value);

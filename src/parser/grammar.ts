@@ -10,7 +10,7 @@ export const ASN1_GRAMMAR = `
   }
 
   // Split components around "...". A second marker ends the extension additions
-  // and what follows belongs to the root again (X.680 25.1).
+  // and what follows belongs to the root again (X.680, ExtensionEndMarker).
   function splitExtensions(items) {
     var root = [];
     var extensions = null;
@@ -30,7 +30,7 @@ export const ASN1_GRAMMAR = `
   }
 
   // PER indexes root enumerations by number, not by position. Unnumbered items
-  // take the lowest numbers the numbered ones leave free (X.680 20.3).
+  // take the lowest numbers the numbered ones leave free (X.680, EnumerationItem).
   function orderEnumRoot(items) {
     var used = items.map(function(item) { return item.number; });
     var next = 0;
@@ -151,9 +151,9 @@ EnumValue
   / name:Identifier { return { name: name, number: null }; }
 
 SequenceType
-  = "SEQUENCE" _ "{" _ fields:ComponentTypeList _ "}"
+  = "SEQUENCE" _ "{" _ fields:ComponentTypeList? _ "}"
     {
-      var split = splitExtensions(fields);
+      var split = splitExtensions(fields || []);
       var result = { kind: "SEQUENCE", fields: split.root };
       if (split.extensions) {
         result.extensionFields = split.extensions;

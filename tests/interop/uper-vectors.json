@@ -113,7 +113,7 @@
       "z": true
     },
     "hex": "60",
-    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 makes them root"
   },
   {
     "type": "SEQUENCE { x BOOLEAN, ..., e BOOLEAN, ..., z BOOLEAN }",
@@ -123,7 +123,7 @@
       "z": false
     },
     "hex": "c0203000",
-    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 makes them root"
   },
   {
     "type": "SEQUENCE { x BOOLEAN, ..., ..., z BOOLEAN OPTIONAL }",
@@ -131,7 +131,7 @@
       "x": true
     },
     "hex": "20",
-    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 makes them root"
   },
   {
     "type": "SEQUENCE { x BOOLEAN, ..., e INTEGER (0..9), f BOOLEAN }",
@@ -215,9 +215,166 @@
     "hex": "ffffffff"
   },
   {
+    "type": "INTEGER (0..4294967296)",
+    "value": 4294967296,
+    "hex": "8000000000"
+  },
+  {
+    "type": "INTEGER (0..4398046511103)",
+    "value": 1234567890123,
+    "hex": "47dc7ec132c0"
+  },
+  {
+    "type": "INTEGER (-9007199254740991..9007199254740991)",
+    "value": 9007199254740990,
+    "hex": "fffffffffffff4"
+  },
+  {
+    "type": "INTEGER (-9007199254740991..9007199254740991)",
+    "value": -1,
+    "hex": "7ffffffffffff8"
+  },
+  {
+    "type": "INTEGER",
+    "value": -5000000000,
+    "hex": "05fed5fa0e00"
+  },
+  {
+    "type": "INTEGER",
+    "value": -2147483649,
+    "hex": "05ff7fffffff"
+  },
+  {
+    "type": "INTEGER (MIN..5, ...)",
+    "value": 3,
+    "hex": "008180",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "INTEGER (MIN..5, ...)",
+    "value": 9,
+    "hex": "808480",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "INTEGER (-1..MAX, ...)",
+    "value": 7,
+    "hex": "008400",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "INTEGER (-1..MAX, ...)",
+    "value": -100,
+    "hex": "80ce00",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
     "type": "OBJECT IDENTIFIER",
     "value": "1.2.840.113549",
     "hex": "062a864886f70d"
+  },
+  {
+    "type": "OCTET STRING (SIZE (1..MAX, ...))",
+    "value": {
+      "hex": "0102"
+    },
+    "hex": "01008100",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "OCTET STRING (SIZE (2..MAX, ...))",
+    "value": {
+      "hex": "01"
+    },
+    "hex": "808080"
+  },
+  {
+    "type": "OCTET STRING (SIZE (MIN..5))",
+    "value": {
+      "hex": "0102"
+    },
+    "hex": "402040",
+    "note": "asn1tools treats SIZE (MIN..n) as unconstrained"
+  },
+  {
+    "type": "OCTET STRING (SIZE (0..65535))",
+    "value": {
+      "hex": "0102"
+    },
+    "hex": "00020102"
+  },
+  {
+    "type": "OCTET STRING (SIZE (1..65536))",
+    "value": {
+      "hex": "0102"
+    },
+    "hex": "020102"
+  },
+  {
+    "type": "IA5String (SIZE (1..MAX, ...))",
+    "value": "ab",
+    "hex": "0161c4"
+  },
+  {
+    "type": "SEQUENCE (SIZE (1..MAX, ...)) OF BOOLEAN",
+    "value": [
+      true
+    ],
+    "hex": "00c0",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "BIT STRING (SIZE (1..MAX, ...))",
+    "value": {
+      "hex": "a0",
+      "bitLength": 3
+    },
+    "hex": "01d0",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "NULL",
+    "value": null,
+    "hex": "00",
+    "note": "asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it"
+  },
+  {
+    "type": "INTEGER (5)",
+    "value": 5,
+    "hex": "00",
+    "note": "asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it"
+  },
+  {
+    "type": "SEQUENCE {}",
+    "value": {},
+    "hex": "00",
+    "note": "asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, ..., n NULL }",
+    "value": {
+      "x": true,
+      "n": null
+    },
+    "hex": "c0404000",
+    "note": "asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it"
+  },
+  {
+    "type": "CHOICE { x BOOLEAN, ..., n NULL }",
+    "value": {
+      "key": "n",
+      "value": null
+    },
+    "hex": "800100",
+    "note": "asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it"
+  },
+  {
+    "type": "SEQUENCE { ..., e0 BOOLEAN, e1 BOOLEAN, e2 BOOLEAN, e3 BOOLEAN, e4 BOOLEAN, e5 BOOLEAN, e6 BOOLEAN, e7 BOOLEAN, e8 BOOLEAN, e9 BOOLEAN, e10 BOOLEAN, e11 BOOLEAN, e12 BOOLEAN, e13 BOOLEAN, e14 BOOLEAN, e15 BOOLEAN, e16 BOOLEAN, e17 BOOLEAN, e18 BOOLEAN, e19 BOOLEAN, e20 BOOLEAN, e21 BOOLEAN, e22 BOOLEAN, e23 BOOLEAN, e24 BOOLEAN, e25 BOOLEAN, e26 BOOLEAN, e27 BOOLEAN, e28 BOOLEAN, e29 BOOLEAN, e30 BOOLEAN, e31 BOOLEAN, e32 BOOLEAN, e33 BOOLEAN, e34 BOOLEAN, e35 BOOLEAN, e36 BOOLEAN, e37 BOOLEAN, e38 BOOLEAN, e39 BOOLEAN, e40 BOOLEAN, e41 BOOLEAN, e42 BOOLEAN, e43 BOOLEAN, e44 BOOLEAN, e45 BOOLEAN, e46 BOOLEAN, e47 BOOLEAN, e48 BOOLEAN, e49 BOOLEAN, e50 BOOLEAN, e51 BOOLEAN, e52 BOOLEAN, e53 BOOLEAN, e54 BOOLEAN, e55 BOOLEAN, e56 BOOLEAN, e57 BOOLEAN, e58 BOOLEAN, e59 BOOLEAN, e60 BOOLEAN, e61 BOOLEAN, e62 BOOLEAN, e63 BOOLEAN, e64 BOOLEAN }",
+    "value": {
+      "e0": true
+    },
+    "hex": "d06000000000000000003000",
+    "note": "pycrate encodes more than 64 additions as a number; X.691 §10.9.3.4 makes it a length"
   },
   {
     "type": "OCTET STRING (SIZE (1..2, ...))",

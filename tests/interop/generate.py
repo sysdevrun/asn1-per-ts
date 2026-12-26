@@ -22,7 +22,12 @@ from pycrate_asn1c.asnproc import GLOBAL, PycrateGenerator, compile_text, genera
 
 SIZE_EXT = 'asn1tools does not support values outside an extensible string SIZE'
 SEMI = 'asn1tools ignores the lower bound of a semi-constrained INTEGER'
-MARKER = 'pycrate treats components after the second "..." as additions; X.680 25.1 makes them root'
+OPEN_END = 'asn1tools does not support an extensible constraint without an upper bound'
+MIN = 'asn1tools treats SIZE (MIN..n) as unconstrained'
+EMPTY = 'asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it'
+ADDITIONS = 'pycrate encodes more than 64 additions as a number; X.691 §10.9.3.4 makes it a length'
+MANY = ', '.join('e%d BOOLEAN' % i for i in range(65))
+MARKER = 'pycrate treats components after the second "..." as additions; X.680 makes them root'
 
 # (type notation, value[, tool to trust, reason])
 CASES = [
@@ -61,7 +66,31 @@ CASES = [
     ('INTEGER (5..MAX)', 300, 'pycrate', SEMI),
     ('INTEGER (0..10, ...)', 300),
     ('INTEGER (0..4294967295)', 4294967295),
+    ('INTEGER (0..4294967296)', 4294967296),
+    ('INTEGER (0..4398046511103)', 1234567890123),
+    ('INTEGER (-9007199254740991..9007199254740991)', 9007199254740990),
+    ('INTEGER (-9007199254740991..9007199254740991)', -1),
+    ('INTEGER', -5000000000),
+    ('INTEGER', -2147483649),
+    ('INTEGER (MIN..5, ...)', 3, 'pycrate', OPEN_END),
+    ('INTEGER (MIN..5, ...)', 9, 'pycrate', OPEN_END),
+    ('INTEGER (-1..MAX, ...)', 7, 'pycrate', OPEN_END),
+    ('INTEGER (-1..MAX, ...)', -100, 'pycrate', OPEN_END),
     ('OBJECT IDENTIFIER', '1.2.840.113549'),
+    ('OCTET STRING (SIZE (1..MAX, ...))', {'hex': '0102'}, 'pycrate', OPEN_END),
+    ('OCTET STRING (SIZE (2..MAX, ...))', {'hex': '01'}),
+    ('OCTET STRING (SIZE (MIN..5))', {'hex': '0102'}, 'pycrate', MIN),
+    ('OCTET STRING (SIZE (0..65535))', {'hex': '0102'}),
+    ('OCTET STRING (SIZE (1..65536))', {'hex': '0102'}),
+    ('IA5String (SIZE (1..MAX, ...))', 'ab'),
+    ('SEQUENCE (SIZE (1..MAX, ...)) OF BOOLEAN', [True], 'pycrate', OPEN_END),
+    ('BIT STRING (SIZE (1..MAX, ...))', {'hex': 'a0', 'bitLength': 3}, 'pycrate', OPEN_END),
+    ('NULL', None, 'pycrate', EMPTY),
+    ('INTEGER (5)', 5, 'pycrate', EMPTY),
+    ('SEQUENCE {}', {}, 'pycrate', EMPTY),
+    ('SEQUENCE { x BOOLEAN, ..., n NULL }', {'x': True, 'n': None}, 'pycrate', EMPTY),
+    ('CHOICE { x BOOLEAN, ..., n NULL }', {'key': 'n', 'value': None}, 'pycrate', EMPTY),
+    ('SEQUENCE { ..., %s }' % MANY, {'e0': True}, 'asn1tools', ADDITIONS),
     ('OCTET STRING (SIZE (1..2, ...))', {'hex': '010203'}),
     ('BIT STRING', {'hex': 'f8', 'bitLength': 5}),
     ('BIT STRING (SIZE (5))', {'hex': 'f8', 'bitLength': 5}),
@@ -73,6 +102,8 @@ def module(notation):
 
 
 def convert(value, tool):
+    if value is None and tool == 'pycrate':
+        return 0
     if isinstance(value, dict) and 'hex' in value:
         data = bytes.fromhex(value['hex'])
         if 'bitLength' not in value:
