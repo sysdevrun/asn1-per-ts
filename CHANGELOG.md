@@ -2,8 +2,9 @@
 
 All notable changes to this project are documented here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+New entries are generated from the files in `.changeset/` (see
+[PUBLISH.md](./PUBLISH.md)). This project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 For a TypeScript library, a change that makes previously-compiling code fail to
 compile counts as a breaking change even when the runtime behaviour is untouched.
 
@@ -11,28 +12,9 @@ Releases before this file was added are documented in the
 [GitHub releases](https://github.com/sysdevrun/asn1-per-ts/releases)
 (`v1.0.2` through `v1.4.0`).
 
-## [Unreleased]
+## 2.0.0 - 2026-09-29
 
-Website only; the published package is unchanged.
-
-### Added
-
-- Schema Explorer: a "Generate TypeScript" view showing the types and codecs
-  `asn1-per-ts types` would emit for the parsed module, with copy and download.
-
-### Changed
-
-- The About panel covers the typed API, the `asn` DSL and code generation, and
-  lists `OBJECT IDENTIFIER` among the supported types.
-
-### Fixed
-
-- Schema Explorer: recursive types can be filled in and encoded. They used to
-  show as "not editable in form" and fail with an unresolved `$ref`.
-- Schema Explorer: BIT STRING values encode. The form passed the codec a bare
-  `Uint8Array` instead of `{ data, bitLength }`, so encoding always threw.
-
-## [2.0.0] - 2026-09-29
+[Full diff](https://github.com/sysdevrun/asn1-per-ts/compare/v1.4.0...v2.0.0)
 
 Typed encoding and decoding. `decode()` used to return `unknown` and `encode()`
 used to accept `unknown`, so callers wrote their own interfaces and cast. The
@@ -126,5 +108,15 @@ and the emitted JavaScript is unchanged.
   string that threw when decoded. They now show `{ key, value }` with working
   hex.
 
-[Unreleased]: https://github.com/sysdevrun/asn1-per-ts/compare/v2.0.0...HEAD
-[2.0.0]: https://github.com/sysdevrun/asn1-per-ts/compare/v1.4.0...v2.0.0
+### Website
+
+Updated after the release, on 2026-12-26; the published package is unchanged.
+
+- Schema Explorer: a "Generate TypeScript" view showing the types and codecs
+  `asn1-per-ts types` would emit for the parsed module, with copy and download.
+- The About panel covers the typed API, the `asn` DSL and code generation, and
+  lists `OBJECT IDENTIFIER` among the supported types.
+- Schema Explorer: recursive types can be filled in and encoded. They used to
+  show as "not editable in form" and fail with an unresolved `$ref`.
+- Schema Explorer: BIT STRING values encode. The form passed the codec a bare
+  `Uint8Array` instead of `{ data, bitLength }`, so encoding always threw.
