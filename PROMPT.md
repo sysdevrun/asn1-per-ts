@@ -279,3 +279,7 @@ Does the website already been migrated for 2.0.0 ?
 (Proposed: resolve recursive schemas with `createCodecs`, refresh the About panel, add a Generate TypeScript tab to the Schema Explorer.)
 
 all three
+
+## Open and merge the website pull request
+
+yes open the PR and merge it once CI passes
