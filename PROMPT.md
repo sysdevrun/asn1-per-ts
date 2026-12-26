@@ -283,3 +283,13 @@ all three
 ## Open and merge the website pull request
 
 yes open the PR and merge it once CI passes
+
+## Set up Changesets releases with npm trusted publishing
+
+Check how ci work. I have seen something that let GitHub actions create pr that itself create npm release. It knows if it should be a minor major or patch to release and write changelog. What is that (multiple options possible)
+
+(Proposed: set up Changesets, move the `[Unreleased]` notes and update `PUBLISH.md`.)
+
+yes, set up Changesets on this branch.
+
+Check how to publish on npm, oidc token are mandatory
