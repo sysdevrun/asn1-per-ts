@@ -2,8 +2,9 @@
 
 All notable changes to this project are documented here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+New entries are generated from the files in `.changeset/` (see
+[PUBLISH.md](./PUBLISH.md)). This project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 For a TypeScript library, a change that makes previously-compiling code fail to
 compile counts as a breaking change even when the runtime behaviour is untouched.
 
@@ -11,52 +12,15 @@ Releases before this file was added are documented in the
 [GitHub releases](https://github.com/sysdevrun/asn1-per-ts/releases)
 (`v1.0.2` through `v1.4.0`).
 
-## [Unreleased]
+## 2.1.0
 
-Nothing yet.
+### Minor Changes
 
-## [2.1.0] - 2026-12-26
+- 362d887: Releases are now automated with [Changesets](https://changesets.dev). Version bumps, changelog entries, git tags and GitHub releases are generated from the changeset files merged into `main`, and the package is published to npm through OIDC trusted publishing. The library's API and behaviour are unchanged.
 
-**This release changes encoded bytes.** Several types were encoded differently
-from the PER standard, so other decoders misread them. Data written by an earlier
-version using the types under "Fixed encodings" must be decoded with that
-version. All other encodings are unchanged.
+## 2.0.0 - 2026-09-29
 
-### Fixed encodings
-
-- `VisibleString`, and in practice any `alphabet` of more than 64 characters:
-  characters are written as their character code, not as an index into the
-  alphabet.
-- `UTF8String` with a size constraint: always written with an unconstrained
-  length. The size is now checked in characters rather than octets.
-- `ENUMERATED` with explicit numbers, when parsed from ASN.1: values are ordered
-  by number instead of by position.
-- `SEQUENCE` and `CHOICE` with a second `...`, when parsed from ASN.1: additions
-  are no longer dropped, and components after the second marker belong to the
-  root.
-
-### Added
-
-- `tests/interop/`: encodings are tested against reference bytes from asn1tools
-  and pycrate.
-- Website, Schema Explorer: a "Generate TypeScript" view showing the types and codecs
-  `asn1-per-ts types` would emit for the parsed module, with copy and download.
-
-### Changed
-
-- Website: the About panel covers the typed API, the `asn` DSL and code generation, and
-  lists `OBJECT IDENTIFIER` among the supported types.
-
-### Fixed
-
-- Parser: a comment ends at the next `--`. The rest of the line used to be
-  ignored, which silently dropped any fields on it.
-- Website, Schema Explorer: recursive types can be filled in and encoded. They used to
-  show as "not editable in form" and fail with an unresolved `$ref`.
-- Website, Schema Explorer: BIT STRING values encode. The form passed the codec a bare
-  `Uint8Array` instead of `{ data, bitLength }`, so encoding always threw.
-
-## [2.0.0] - 2026-09-29
+[Full diff](https://github.com/sysdevrun/asn1-per-ts/compare/v1.4.0...v2.0.0)
 
 Typed encoding and decoding. `decode()` used to return `unknown` and `encode()`
 used to accept `unknown`, so callers wrote their own interfaces and cast. The
@@ -150,6 +114,15 @@ and the emitted JavaScript is unchanged.
   string that threw when decoded. They now show `{ key, value }` with working
   hex.
 
-[Unreleased]: https://github.com/sysdevrun/asn1-per-ts/compare/v2.1.0...HEAD
-[2.1.0]: https://github.com/sysdevrun/asn1-per-ts/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/sysdevrun/asn1-per-ts/compare/v1.4.0...v2.0.0
+### Website
+
+Updated after the release, on 2026-12-26; the published package is unchanged.
+
+- Schema Explorer: a "Generate TypeScript" view showing the types and codecs
+  `asn1-per-ts types` would emit for the parsed module, with copy and download.
+- The About panel covers the typed API, the `asn` DSL and code generation, and
+  lists `OBJECT IDENTIFIER` among the supported types.
+- Schema Explorer: recursive types can be filled in and encoded. They used to
+  show as "not editable in form" and fail with an unresolved `$ref`.
+- Schema Explorer: BIT STRING values encode. The form passed the codec a bare
+  `Uint8Array` instead of `{ data, bitLength }`, so encoding always threw.

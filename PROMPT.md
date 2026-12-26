@@ -284,6 +284,29 @@ all three
 
 yes open the PR and merge it once CI passes
 
+## Set up Changesets releases with npm trusted publishing
+
+Check how ci work. I have seen something that let GitHub actions create pr that itself create npm release. It knows if it should be a minor major or patch to release and write changelog. What is that (multiple options possible)
+
+(Proposed: set up Changesets, move the `[Unreleased]` notes and update `PUBLISH.md`.)
+
+yes, set up Changesets on this branch.
+
+Check how to publish on npm, oidc token are mandatory
+
+## Open and merge the Changesets pull request
+
+yes open the PR and merge it once CI passes.
+
+## Add a changeset to test a 2.1.0 release
+
+Can you create a changeset describing we now use this new npm library to release, so we test a 2.1.0 release
+
+## Merge the changeset and release 2.1.0
+
+yes open the PR and merge it once CI passes.
+Then merge the pr for a new release
+
 ## Audit the TODO list and README
 
 Is there a list of "to be implemented" features?
@@ -295,3 +318,7 @@ Is readme up to date?
 
 No one used 2.0.0
 Go for fixing on a 2.1.0
+
+## Borrow test suites from other tools
+
+Can you borrow tests suite from other tools and run them against this library to check we are good
