@@ -245,9 +245,9 @@ following ASN.1 types:
 | `CHOICE` | `CHOICE` | Tagged union of alternatives |
 
 This is a practical subset, not all of ASN.1. `SET`, `REAL`, the date/time types,
-`IMPORTS`, parameterized types and several constraint forms are not implemented —
-[TODO.md](../TODO.md) is the current list. The parser throws on notation it does
-not recognise rather than guessing.
+`IMPORTS`, parameterized types and several constraint forms are not implemented,
+and the parser throws on them. A few forms are accepted but misread, such as
+`ENUMERATED` with explicit numbers. [TODO.md](../TODO.md) lists both.
 
 ## Constraint Options
 

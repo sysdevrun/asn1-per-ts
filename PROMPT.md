@@ -283,3 +283,10 @@ all three
 ## Open and merge the website pull request
 
 yes open the PR and merge it once CI passes
+
+## Audit the TODO list and README
+
+Is there a list of "to be implemented" features?
+Is it up to date?
+
+Is readme up to date?

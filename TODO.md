@@ -1,44 +1,56 @@
-# TODO — ASN.1 Parser Limitations
+# TODO
 
-The ASN.1 schema parser (`src/parser/`) supports a practical subset of ASN.1 notation. The following features are **not yet implemented**.
+What is wrong or missing, most serious first. Checked on 2026-12-26 by running
+each case through the library and comparing encodings with
+[asn1tools](https://github.com/eerimoq/asn1tools) in `uper` mode.
 
-## Unsupported Types
+## Wrong encodings
 
-- **REAL** — Floating-point type
-- **SET / SET OF** — Unordered collection types
-- **NumericString** — Digits and space only
-- **PrintableString** — Subset of ASCII
-- **BMPString** — Basic Multilingual Plane (UCS-2)
-- **GeneralizedTime / UTCTime** — Date/time types
-- **EXTERNAL / EMBEDDED PDV** — External data types
+These are accepted without an error but produce bytes that other PER decoders
+read differently. They round-trip through this library, so its own tests do not
+catch them. Fixing the first three changes the encoded output.
 
-## Unsupported Constraint Types
+- **`VisibleString` characters** are written as an index into the alphabet
+  (`a` → 65) instead of their character code (`a` → 97). X.691 only uses the
+  index when the codes do not fit in the bits available, and here they do. The
+  same applies to any custom alphabet of more than 64 characters.
+- **`UTF8String` with a `SIZE` constraint** uses the constraint to shorten the
+  length field. X.691 ignores it for `UTF8String`: the length is always an
+  unconstrained octet count.
+- **`ENUMERATED` with explicit numbers**, e.g. `{ c(5), a(1) }`: the numbers are
+  discarded and values are indexed in written order. PER sorts them by number.
+- **A second `...` in a SEQUENCE or CHOICE**
+  (`{ a A, ..., b B, ..., c C }`): the additions before it are dropped and the
+  root components after it are treated as additions.
+- **Comments closed with `--`** on the same line (`a A, -- note -- b B`): the rest
+  of the line is ignored, so `b` disappears.
+- **`CHOICE` without `AUTOMATIC TAGS`**: X.691 orders alternatives by tag, while
+  the parser keeps the written order. Taken from reading the standard; asn1tools
+  behaves the same way as this library.
 
-- **FROM constraint** — Character alphabet restriction, e.g. `IA5String (FROM ("0".."9"))`
-- **PATTERN constraint** — Regex-like restrictions
-- **CONTAINING constraint** — `OCTET STRING (CONTAINING OtherType)`
-- **WITH COMPONENTS constraint** — Nested component constraints
-- **INCLUDES constraint** — Type inclusion
-- **UNION / INTERSECTION / EXCEPT** — Set operations on constraints
-- **Table constraints** — Information object set constraints
-- **Named number lists** — `INTEGER { first(1), second(2) }`
+## Unsupported encodings
 
-## Unsupported Module Features
+These throw.
 
-- **IMPORTS / EXPORTS** — Cross-module type references
-- **Value assignments** — `myValue INTEGER ::= 42`
-- **Information objects** — CLASS, WITH SYNTAX, etc.
-- **Parameterized types** — `MyType{T} ::= SEQUENCE { value T }`
-- **Value set definitions** — `MyValues INTEGER ::= { 1 | 2 | 3 }`
+- Constrained `INTEGER` ranges wider than 32 bits. Values are JavaScript numbers,
+  so anything above 2^53 also needs `bigint`.
+- Lengths of 16384 or more, which PER splits into fragments.
 
-## Unsupported Encoding Features
+## Unsupported ASN.1 notation
 
-- **DEFAULT values** — Parsed in the AST but only simple literals (TRUE, FALSE, NULL, numbers, identifiers) are captured; complex default values are not supported
-- **COMPONENTS OF** — Including fields from another SEQUENCE
-- **Automatic tagging** — Tag mode is parsed but not used in PER encoding (PER is tag-independent)
+The parser throws on all of these.
 
-## Known Limitations
-
-- Type references are resolved by inlining (expanding the referenced type). Recursive/circular type references will cause infinite recursion.
-- The parser only handles a single module per input. Multi-module files are not supported.
-- Comments are limited to `--` single-line style. Block comments `/* */` are not supported (not standard ASN.1 anyway).
+- **Types**: `REAL`, `SET`, `SET OF`, `NumericString`, `PrintableString`,
+  `BMPString`, `GeneralizedTime`, `UTCTime`, `EXTERNAL`, `EMBEDDED PDV`
+- **Directly recursive lists**: `T ::= SEQUENCE OF T` overflows the stack.
+  Recursion through a SEQUENCE or CHOICE works.
+- **Constraints**: `FROM` (use `alphabet` in a `SchemaNode` instead), `PATTERN`,
+  `CONTAINING`, `WITH COMPONENTS`, `INCLUDES`, unions and other set operations,
+  several constraints in a row, table constraints
+- **Inside types**: named numbers (`INTEGER { first(1) }`), explicit tags
+  (`[0]`), `COMPONENTS OF`, `[[ ]]` extension groups
+- **`DEFAULT` values** other than booleans, `NULL`, integers, strings and
+  enumeration names
+- **Module level**: `IMPORTS`, `EXPORTS`, value assignments, value sets,
+  parameterized types, information object classes, several modules per file
+- **Block comments**: `/* */`

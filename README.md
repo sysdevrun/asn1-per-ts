@@ -10,7 +10,7 @@ TypeScript library for encoding and decoding data using ASN.1 PER (Packed Encodi
 
 - **Bit-level buffer** with MSB-first encoding and automatic growth
 - **Primitive codecs**: BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING, OBJECT IDENTIFIER, IA5String, VisibleString, UTF8String, NULL
-- **Composite codecs**: CHOICE, SEQUENCE, SEQUENCE OF
+- **Composite codecs**: CHOICE, SEQUENCE, SEQUENCE OF, including recursive types
 - **Constraint support**: value ranges, size constraints, extensibility markers, default values
 - **Schema-driven encoding**: define types as JSON, encode/decode plain objects
 - **Typed from the schema**: `decode()` returns the type the schema describes and `encode()` rejects values that do not fit — at compile time, with no runtime validation and no extra dependency
@@ -86,7 +86,7 @@ codec.encodeToHex({ id: 42, active: true, status: 'unknown' });
 OPTIONAL fields become optional properties, DEFAULT fields are always present
 after decoding, CHOICE becomes a discriminated union, and `$ref` resolves
 through `createCodecs`. When the schema is only known at runtime (parsed from
-JSON or from ASN.1 text), everything degrades to `unknown` exactly as before.
+JSON or from ASN.1 text), the types are `unknown`.
 
 ### Three front-ends, one interchange format
 
@@ -229,6 +229,14 @@ Key distinction: providing an empty array (`extensionFields: []`) marks the type
 | `SEQUENCE` | Ordered fields with OPTIONAL/DEFAULT support |
 | `SEQUENCE OF` | Homogeneous list with size constraints |
 
+### Known limitations
+
+Some encodings do not match other PER implementations yet, notably
+`VisibleString`, `UTF8String` with a `SIZE` constraint, and `ENUMERATED` with
+explicit numbers. Integer ranges wider than 32 bits and lengths of 16384 or more
+are not supported. [TODO.md](./TODO.md) has the full list, including the ASN.1
+notation the parser does not accept.
+
 ## Examples
 
 The [`examples/`](./examples/) directory contains detailed usage guides with code samples:
@@ -260,7 +268,7 @@ Changes are recorded in [CHANGELOG.md](./CHANGELOG.md); releasing is described i
 
 ## Website
 
-The `website/` directory contains a React + TailwindCSS demo app for interactive ASN.1 PER encoding and decoding.
+The `website/` directory contains a React + TailwindCSS demo app for encoding and decoding values, filling in a form built from an ASN.1 module, and generating TypeScript from it.
 
 ```bash
 cd website
