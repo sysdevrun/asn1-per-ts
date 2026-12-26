@@ -8,6 +8,41 @@ export const ASN1_GRAMMAR = `
   function compact(arr) {
     return arr.filter(function(x) { return x != null; });
   }
+
+  // Split components around "...". A second marker ends the extension additions
+  // and what follows belongs to the root again (X.680 25.1).
+  function splitExtensions(items) {
+    var root = [];
+    var extensions = null;
+    var markers = 0;
+    items.forEach(function(item) {
+      if (item === "...") {
+        markers++;
+        if (markers > 2) error("At most two extension markers are allowed");
+        extensions = extensions || [];
+      } else if (markers === 1) {
+        extensions.push(item);
+      } else {
+        root.push(item);
+      }
+    });
+    return { root: root, extensions: extensions };
+  }
+
+  // PER indexes root enumerations by number, not by position. Unnumbered items
+  // take the lowest numbers the numbered ones leave free (X.680 20.3).
+  function orderEnumRoot(items) {
+    var used = items.map(function(item) { return item.number; });
+    var next = 0;
+    return items
+      .map(function(item) {
+        if (item.number !== null) return item;
+        while (used.indexOf(next) !== -1) next++;
+        return { name: item.name, number: next++ };
+      })
+      .sort(function(a, b) { return a.number - b.number; })
+      .map(function(item) { return item.name; });
+  }
 }
 
 Module
@@ -97,7 +132,7 @@ CharStringType
 EnumeratedType
   = "ENUMERATED" _ "{" _ rootValues:EnumRootValues _ extensionAndValues:ExtensionEnumValues? _ "}"
     {
-      var result = { kind: "ENUMERATED", rootValues: rootValues };
+      var result = { kind: "ENUMERATED", rootValues: orderEnumRoot(rootValues) };
       if (extensionAndValues) {
         result.extensionValues = extensionAndValues;
       }
@@ -109,33 +144,19 @@ EnumRootValues
 
 ExtensionEnumValues
   = _ "," _ "..." extensionValues:(_ "," _ EnumValue)*
-    { return extensionValues.map(function(t) { return t[3]; }); }
+    { return extensionValues.map(function(t) { return t[3].name; }); }
 
 EnumValue
-  = name:Identifier _ "(" _ val:Number _ ")" { return name; }
-  / name:Identifier { return name; }
+  = name:Identifier _ "(" _ val:Number _ ")" { return { name: name, number: val }; }
+  / name:Identifier { return { name: name, number: null }; }
 
 SequenceType
   = "SEQUENCE" _ "{" _ fields:ComponentTypeList _ "}"
     {
-      var rootFields = [];
-      var extensionFields = null;
-      var inExtension = false;
-
-      for (var i = 0; i < fields.length; i++) {
-        if (fields[i] === "...") {
-          inExtension = true;
-          extensionFields = [];
-        } else if (inExtension) {
-          extensionFields.push(fields[i]);
-        } else {
-          rootFields.push(fields[i]);
-        }
-      }
-
-      var result = { kind: "SEQUENCE", fields: rootFields };
-      if (extensionFields) {
-        result.extensionFields = extensionFields;
+      var split = splitExtensions(fields);
+      var result = { kind: "SEQUENCE", fields: split.root };
+      if (split.extensions) {
+        result.extensionFields = split.extensions;
       }
       return result;
     }
@@ -169,24 +190,15 @@ SizeConstraint
 ChoiceType
   = "CHOICE" _ "{" _ alternatives:AlternativeTypeList _ "}"
     {
-      var rootAlts = [];
-      var extensionAlts = null;
-      var inExtension = false;
-
-      for (var i = 0; i < alternatives.length; i++) {
-        if (alternatives[i] === "...") {
-          inExtension = true;
-          extensionAlts = [];
-        } else if (inExtension) {
-          extensionAlts.push(alternatives[i]);
-        } else {
-          rootAlts.push(alternatives[i]);
-        }
+      // Unlike a SEQUENCE, a CHOICE has no root alternatives after the second marker.
+      if (alternatives.indexOf("...") !== alternatives.lastIndexOf("...")
+          && alternatives[alternatives.length - 1] !== "...") {
+        error("A CHOICE cannot have alternatives after its second extension marker");
       }
-
-      var result = { kind: "CHOICE", alternatives: rootAlts };
-      if (extensionAlts) {
-        result.extensionAlternatives = extensionAlts;
+      var split = splitExtensions(alternatives);
+      var result = { kind: "CHOICE", alternatives: split.root };
+      if (split.extensions) {
+        result.extensionAlternatives = split.extensions;
       }
       return result;
     }
@@ -276,10 +288,15 @@ ReferencedType
     }
 
 TypeReference
-  = first:[A-Z] rest:[A-Za-z0-9-]* { return first + rest.join(""); }
+  = first:[A-Z] rest:IdentifierPart* { return first + rest.join(""); }
 
 Identifier
-  = first:[a-z] rest:[A-Za-z0-9-]* { return first + rest.join(""); }
+  = first:[a-z] rest:IdentifierPart* { return first + rest.join(""); }
+
+// Hyphens only join: "--" starts a comment, even directly after a name.
+IdentifierPart
+  = [A-Za-z0-9]
+  / $("-" &[A-Za-z0-9])
 
 Number
   = sign:"-"? digits:[0-9]+ { return parseInt((sign || "") + digits.join(""), 10); }
@@ -294,6 +311,8 @@ _
 WhiteSpace
   = [ \\t\\n\\r]+
 
+// A comment ends at the next "--" or at the end of the line. Longer runs of
+// hyphens are taken whole so that banners such as "---- Section ----" work.
 Comment
-  = "--" [^\\n]* ("\\n" / !.)
+  = "--" "-"* (!"--" [^\\n])* ("--" ("-" !"-")? / "\\n" / !.)
 `;

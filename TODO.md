@@ -1,32 +1,14 @@
 # TODO
 
 What is wrong or missing, most serious first. Checked on 2026-12-26 by running
-each case through the library and comparing encodings with
-[asn1tools](https://github.com/eerimoq/asn1tools) in `uper` mode.
+each case through the library. Encodings of supported types are tested against
+asn1tools and pycrate in `tests/interop/`.
 
-## Wrong encodings
+## To verify
 
-These are accepted without an error but produce bytes that other PER decoders
-read differently. They round-trip through this library, so its own tests do not
-catch them. Fixing the first three changes the encoded output.
-
-- **`VisibleString` characters** are written as an index into the alphabet
-  (`a` → 65) instead of their character code (`a` → 97). X.691 only uses the
-  index when the codes do not fit in the bits available, and here they do. The
-  same applies to any custom alphabet of more than 64 characters.
-- **`UTF8String` with a `SIZE` constraint** uses the constraint to shorten the
-  length field. X.691 ignores it for `UTF8String`: the length is always an
-  unconstrained octet count.
-- **`ENUMERATED` with explicit numbers**, e.g. `{ c(5), a(1) }`: the numbers are
-  discarded and values are indexed in written order. PER sorts them by number.
-- **A second `...` in a SEQUENCE or CHOICE**
-  (`{ a A, ..., b B, ..., c C }`): the additions before it are dropped and the
-  root components after it are treated as additions.
-- **Comments closed with `--`** on the same line (`a A, -- note -- b B`): the rest
-  of the line is ignored, so `b` disappears.
 - **`CHOICE` without `AUTOMATIC TAGS`**: X.691 orders alternatives by tag, while
-  the parser keeps the written order. Taken from reading the standard; asn1tools
-  behaves the same way as this library.
+  the parser keeps the written order. This comes from reading the standard;
+  asn1tools and pycrate both behave the same way as this library.
 
 ## Unsupported encodings
 

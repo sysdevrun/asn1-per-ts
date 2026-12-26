@@ -169,4 +169,43 @@ describe('UTF8StringCodec', () => {
       expect(codec.effectiveAlphabet).toEqual(['A', 'B', 'C']);
     });
   });
+
+  // Expected bytes come from pycrate, for FROM constraints the parser lacks.
+  describe('character codes', () => {
+    const range = (from: string, to: string) =>
+      Array.from({ length: to.charCodeAt(0) - from.charCodeAt(0) + 1 }, (_, i) =>
+        String.fromCharCode(from.charCodeAt(0) + i),
+      ).join('');
+    const hex = (alphabet: string, value: string) => {
+      const codec = new UTF8StringCodec({ type: 'VisibleString', alphabet });
+      const buf = BitBuffer.alloc();
+      codec.encode(buf, value);
+      const out = buf.toHex();
+      buf.reset();
+      expect(codec.decode(buf)).toBe(value);
+      return out;
+    };
+
+    it('writes the index when codes do not fit in the available bits', () => {
+      expect(hex(range('A', 'Z'), 'AB')).toBe('020040');
+    });
+
+    it('writes the code itself when every code fits', () => {
+      expect(hex(range(' ', 'u'), 'ab')).toBe('02c388');
+    });
+
+    it('rejects a decoded code outside the alphabet', () => {
+      const codec = new UTF8StringCodec({ type: 'VisibleString' });
+      // one character, code 1
+      expect(() => codec.decode(BitBuffer.from(new Uint8Array([0x01, 0x02])))).toThrow(
+        'Character code 1 not in permitted alphabet',
+      );
+    });
+  });
+
+  it('checks a UTF8String SIZE in characters, not octets', () => {
+    const codec = new UTF8StringCodec({ type: 'UTF8String', minSize: 1, maxSize: 2 });
+    expect(() => codec.encode(BitBuffer.alloc(), 'éé')).not.toThrow();
+    expect(() => codec.encode(BitBuffer.alloc(), 'abc')).toThrow('out of range [1, 2]');
+  });
 });

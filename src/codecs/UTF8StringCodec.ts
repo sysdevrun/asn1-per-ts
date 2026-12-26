@@ -29,13 +29,15 @@ const VISIBLE_ALPHABET = Array.from({ length: 95 }, (_, i) => String.fromCharCod
 
 /**
  * PER unaligned string codec for IA5String, VisibleString, and UTF8String.
- * Known-multiplier types (IA5, Visible) use per-character index encoding.
- * UTF8String is encoded as OCTET STRING of UTF-8 bytes.
+ * Known-multiplier types (IA5, Visible) use a fixed number of bits per
+ * character. UTF8String is encoded as UTF-8 bytes behind an unconstrained length.
  */
 export class UTF8StringCodec implements Codec<string> {
   private readonly config: CharStringConstraints;
   private readonly effectiveAlphabetArray: string[];
-  private readonly charToIndex: Map<string, number>;
+  /** The number each character is written as, and its inverse. */
+  private readonly charToCode: Map<string, number>;
+  private readonly codeToChar: Map<number, string>;
   private readonly _bitsPerChar: number;
   private readonly isKnownMultiplier: boolean;
 
@@ -55,17 +57,22 @@ export class UTF8StringCodec implements Codec<string> {
       // Remove duplicates while preserving sorted order
       this.effectiveAlphabetArray = [...new Set(this.effectiveAlphabetArray)].sort();
 
-      this.charToIndex = new Map(
-        this.effectiveAlphabetArray.map((ch, i) => [ch, i])
-      );
-
       const n = this.effectiveAlphabetArray.length;
       this._bitsPerChar = n <= 1 ? 0 : Math.ceil(Math.log2(n));
+
+      // Characters are written as their own code when every code fits in the
+      // available bits, and as an index into the alphabet otherwise (X.691 30.5.4).
+      const highest = this.effectiveAlphabetArray[n - 1].charCodeAt(0);
+      const codesFit = highest < 2 ** this._bitsPerChar;
+      this.charToCode = new Map(
+        this.effectiveAlphabetArray.map((ch, i) => [ch, codesFit ? ch.charCodeAt(0) : i])
+      );
     } else {
       this.effectiveAlphabetArray = [];
-      this.charToIndex = new Map();
+      this.charToCode = new Map();
       this._bitsPerChar = 8;
     }
+    this.codeToChar = new Map([...this.charToCode].map(([ch, code]) => [code, ch]));
   }
 
   /** Bits per character for known-multiplier types. */
@@ -99,7 +106,7 @@ export class UTF8StringCodec implements Codec<string> {
 
     // Validate characters
     for (const ch of chars) {
-      if (!this.charToIndex.has(ch)) {
+      if (!this.charToCode.has(ch)) {
         throw new Error(`Character '${ch}' not in permitted alphabet`);
       }
     }
@@ -186,9 +193,8 @@ export class UTF8StringCodec implements Codec<string> {
 
   private writeChars(buffer: BitBuffer, chars: string[]): void {
     for (const ch of chars) {
-      const idx = this.charToIndex.get(ch)!;
       if (this._bitsPerChar > 0) {
-        buffer.writeBits(idx, this._bitsPerChar);
+        buffer.writeBits(this.charToCode.get(ch)!, this._bitsPerChar);
       }
     }
   }
@@ -196,91 +202,45 @@ export class UTF8StringCodec implements Codec<string> {
   private readChars(buffer: BitBuffer, count: number): string {
     let result = '';
     for (let i = 0; i < count; i++) {
-      const idx = this._bitsPerChar > 0 ? buffer.readBits(this._bitsPerChar) : 0;
-      if (idx >= this.effectiveAlphabetArray.length) {
-        throw new Error(`Character index ${idx} out of alphabet range`);
+      if (this._bitsPerChar === 0) {
+        result += this.effectiveAlphabetArray[0];
+        continue;
       }
-      result += this.effectiveAlphabetArray[idx];
+      const code = buffer.readBits(this._bitsPerChar);
+      const ch = this.codeToChar.get(code);
+      if (ch === undefined) {
+        throw new Error(`Character code ${code} not in permitted alphabet`);
+      }
+      result += ch;
     }
     return result;
   }
 
+  /**
+   * SIZE counts characters, so it says nothing about the number of octets and
+   * PER ignores it for UTF8String (X.691 30.6). It is only checked here.
+   */
   private encodeAsOctets(buffer: BitBuffer, value: string): void {
-    const encoder = new TextEncoder();
-    const bytes = encoder.encode(value);
     const { fixedSize, minSize, maxSize, extensible } = this.config;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        if (bytes.length === fixedSize) {
-          buffer.writeBit(0);
-          buffer.writeOctets(bytes);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, bytes.length);
-          buffer.writeOctets(bytes);
-        }
-      } else {
-        if (bytes.length !== fixedSize) {
-          throw new Error(`UTF8String byte length ${bytes.length} does not match fixed size ${fixedSize}`);
-        }
-        buffer.writeOctets(bytes);
-      }
-      return;
+    const charLen = [...value].length;
+    const min = fixedSize ?? minSize ?? 0;
+    const max = fixedSize ?? maxSize ?? Infinity;
+    if (!extensible && (charLen < min || charLen > max)) {
+      throw new Error(
+        fixedSize !== undefined
+          ? `String length ${charLen} does not match fixed size ${fixedSize}`
+          : `String length ${charLen} out of range [${min}, ${max}]`
+      );
     }
 
-    if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        if (bytes.length >= minSize && bytes.length <= maxSize) {
-          buffer.writeBit(0);
-          encodeConstrainedLength(buffer, bytes.length, minSize, maxSize);
-          buffer.writeOctets(bytes);
-        } else {
-          buffer.writeBit(1);
-          encodeUnconstrainedLength(buffer, bytes.length);
-          buffer.writeOctets(bytes);
-        }
-      } else {
-        if (bytes.length < minSize || bytes.length > maxSize) {
-          throw new Error(`UTF8String byte length ${bytes.length} out of range [${minSize}, ${maxSize}]`);
-        }
-        encodeConstrainedLength(buffer, bytes.length, minSize, maxSize);
-        buffer.writeOctets(bytes);
-      }
-      return;
-    }
-
+    const bytes = new TextEncoder().encode(value);
     encodeUnconstrainedLength(buffer, bytes.length);
     buffer.writeOctets(bytes);
   }
 
   private decodeAsOctets(buffer: BitBuffer): string {
-    const { fixedSize, minSize, maxSize, extensible } = this.config;
-    let len: number;
-
-    if (fixedSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        len = extBit === 0 ? fixedSize : decodeUnconstrainedLength(buffer);
-      } else {
-        len = fixedSize;
-      }
-    } else if (minSize !== undefined && maxSize !== undefined) {
-      if (extensible) {
-        const extBit = buffer.readBit();
-        len = extBit === 0
-          ? decodeConstrainedLength(buffer, minSize, maxSize)
-          : decodeUnconstrainedLength(buffer);
-      } else {
-        len = decodeConstrainedLength(buffer, minSize, maxSize);
-      }
-    } else {
-      len = decodeUnconstrainedLength(buffer);
-    }
-
-    const bytes = buffer.readOctets(len);
-    const decoder = new TextDecoder();
-    return decoder.decode(bytes);
+    const len = decodeUnconstrainedLength(buffer);
+    return new TextDecoder().decode(buffer.readOctets(len));
   }
 
   decodeWithMetadata(buffer: BitBuffer): DecodedNode {

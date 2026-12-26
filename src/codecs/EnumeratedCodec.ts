@@ -10,7 +10,7 @@ import {
 } from '../helpers.js';
 
 export interface EnumeratedOptions {
-  /** Root enumeration values, in definition order. */
+  /** Root enumeration values, ordered by their ASN.1 number where they have one. */
   values: readonly string[];
   /** Extension enumeration values (after "..."), in definition order. */
   extensionValues?: readonly string[];

@@ -233,7 +233,7 @@ following ASN.1 types:
 | `BOOLEAN` | `BOOLEAN` | |
 | `NULL` | `NULL` | |
 | `INTEGER` | `INTEGER` | With optional value constraint `(min..max)` |
-| `ENUMERATED` | `ENUMERATED` | Root values and optional extension values |
+| `ENUMERATED` | `ENUMERATED` | Root values, ordered by number if given, and optional extension values |
 | `BIT STRING` | `BIT STRING` | With optional `SIZE` constraint |
 | `OCTET STRING` | `OCTET STRING` | With optional `SIZE` constraint |
 | `IA5String` | `IA5String` | With optional `SIZE` constraint |
@@ -246,8 +246,7 @@ following ASN.1 types:
 
 This is a practical subset, not all of ASN.1. `SET`, `REAL`, the date/time types,
 `IMPORTS`, parameterized types and several constraint forms are not implemented,
-and the parser throws on them. A few forms are accepted but misread, such as
-`ENUMERATED` with explicit numbers. [TODO.md](../TODO.md) lists both.
+and the parser throws on them. [TODO.md](../TODO.md) has the full list.
 
 ## Constraint Options
 
@@ -291,6 +290,7 @@ Produces `SchemaNode`:
 - When `min === max`, the converter uses `fixedSize` (no length determinant encoded).
 - Otherwise `minSize` / `maxSize` are used.
 - `extensible: true` adds a 1-bit extension marker for the size constraint.
+- For `UTF8String`, `SIZE` counts characters and is only checked when encoding. PER does not use it, so it never changes the encoded bytes.
 
 ### Extension markers
 

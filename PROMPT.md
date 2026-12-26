@@ -290,3 +290,8 @@ Is there a list of "to be implemented" features?
 Is it up to date?
 
 Is readme up to date?
+
+## Fix the encoding bugs for 2.1.0
+
+No one used 2.0.0
+Go for fixing on a 2.1.0

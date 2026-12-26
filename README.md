@@ -231,10 +231,7 @@ Key distinction: providing an empty array (`extensionFields: []`) marks the type
 
 ### Known limitations
 
-Some encodings do not match other PER implementations yet, notably
-`VisibleString`, `UTF8String` with a `SIZE` constraint, and `ENUMERATED` with
-explicit numbers. Integer ranges wider than 32 bits and lengths of 16384 or more
-are not supported. [TODO.md](./TODO.md) has the full list, including the ASN.1
+Integer ranges wider than 32 bits and lengths of 16384 or more are not supported. [TODO.md](./TODO.md) has the full list, including the ASN.1
 notation the parser does not accept.
 
 ## Examples

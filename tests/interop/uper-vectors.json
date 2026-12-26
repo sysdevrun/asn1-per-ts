@@ -1,0 +1,245 @@
+[
+  {
+    "type": "VisibleString",
+    "value": "ab ~",
+    "hex": "04c38907e0"
+  },
+  {
+    "type": "VisibleString (SIZE (3))",
+    "value": "abc",
+    "hex": "c38b18"
+  },
+  {
+    "type": "VisibleString (SIZE (1..5))",
+    "value": "Az",
+    "hex": "307d00"
+  },
+  {
+    "type": "VisibleString (SIZE (1..2, ...))",
+    "value": "a",
+    "hex": "3080"
+  },
+  {
+    "type": "VisibleString (SIZE (1..2, ...))",
+    "value": "abc",
+    "hex": "81e1c58c",
+    "note": "asn1tools does not support values outside an extensible string SIZE"
+  },
+  {
+    "type": "IA5String",
+    "value": "abc",
+    "hex": "03c38b18"
+  },
+  {
+    "type": "IA5String (SIZE (3))",
+    "value": "abc",
+    "hex": "c38b18"
+  },
+  {
+    "type": "IA5String (SIZE (1..2, ...))",
+    "value": "abc",
+    "hex": "81e1c58c",
+    "note": "asn1tools does not support values outside an extensible string SIZE"
+  },
+  {
+    "type": "UTF8String",
+    "value": "é",
+    "hex": "02c3a9"
+  },
+  {
+    "type": "UTF8String (SIZE (3))",
+    "value": "abc",
+    "hex": "03616263"
+  },
+  {
+    "type": "UTF8String (SIZE (2))",
+    "value": "éé",
+    "hex": "04c3a9c3a9"
+  },
+  {
+    "type": "UTF8String (SIZE (1..5))",
+    "value": "éé",
+    "hex": "04c3a9c3a9"
+  },
+  {
+    "type": "UTF8String (SIZE (1..5, ...))",
+    "value": "abc",
+    "hex": "03616263"
+  },
+  {
+    "type": "UTF8String (SIZE (1..2, ...))",
+    "value": "abc",
+    "hex": "03616263"
+  },
+  {
+    "type": "ENUMERATED { c(5), a(1), b(3) }",
+    "value": "c",
+    "hex": "80"
+  },
+  {
+    "type": "ENUMERATED { c(5), a(1), b(3) }",
+    "value": "a",
+    "hex": "00"
+  },
+  {
+    "type": "ENUMERATED { a, b(0), c }",
+    "value": "a",
+    "hex": "40"
+  },
+  {
+    "type": "ENUMERATED { a, b(0), c }",
+    "value": "b",
+    "hex": "00"
+  },
+  {
+    "type": "ENUMERATED { a, b(0), c }",
+    "value": "c",
+    "hex": "80"
+  },
+  {
+    "type": "ENUMERATED { b(1), a(0), ..., c(2) }",
+    "value": "b",
+    "hex": "40"
+  },
+  {
+    "type": "ENUMERATED { b(1), a(0), ..., c(2) }",
+    "value": "c",
+    "hex": "80"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, ..., e BOOLEAN, ..., z BOOLEAN }",
+    "value": {
+      "x": true,
+      "z": true
+    },
+    "hex": "60",
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, ..., e BOOLEAN, ..., z BOOLEAN }",
+    "value": {
+      "x": true,
+      "e": true,
+      "z": false
+    },
+    "hex": "c0203000",
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, ..., ..., z BOOLEAN OPTIONAL }",
+    "value": {
+      "x": true
+    },
+    "hex": "20",
+    "note": "pycrate treats components after the second \"...\" as additions; X.680 25.1 makes them root"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, ..., e INTEGER (0..9), f BOOLEAN }",
+    "value": {
+      "x": true,
+      "e": 3,
+      "f": true
+    },
+    "hex": "c0e026003000"
+  },
+  {
+    "type": "CHOICE { a BOOLEAN, ..., b INTEGER (0..9), ... }",
+    "value": {
+      "key": "b",
+      "value": 3
+    },
+    "hex": "800130"
+  },
+  {
+    "type": "SEQUENCE { x BOOLEAN, -- note -- y BOOLEAN,\n z BOOLEAN -- end\n }",
+    "value": {
+      "x": true,
+      "y": true,
+      "z": false
+    },
+    "hex": "c0"
+  },
+  {
+    "type": "SEQUENCE { a BOOLEAN OPTIONAL, b INTEGER (0..7) DEFAULT 3, c BOOLEAN }",
+    "value": {
+      "b": 4,
+      "c": true
+    },
+    "hex": "64"
+  },
+  {
+    "type": "SEQUENCE { v INTEGER (0..9), k SEQUENCE OF A }",
+    "value": {
+      "v": 1,
+      "k": [
+        {
+          "v": 2,
+          "k": []
+        }
+      ]
+    },
+    "hex": "101200"
+  },
+  {
+    "type": "SEQUENCE (SIZE (0..1, ...)) OF BOOLEAN",
+    "value": [
+      true,
+      false
+    ],
+    "hex": "8140"
+  },
+  {
+    "type": "INTEGER",
+    "value": -129,
+    "hex": "02ff7f"
+  },
+  {
+    "type": "INTEGER (-5..5)",
+    "value": -2,
+    "hex": "30"
+  },
+  {
+    "type": "INTEGER (5..MAX)",
+    "value": 300,
+    "hex": "020127",
+    "note": "asn1tools ignores the lower bound of a semi-constrained INTEGER"
+  },
+  {
+    "type": "INTEGER (0..10, ...)",
+    "value": 300,
+    "hex": "81009600"
+  },
+  {
+    "type": "INTEGER (0..4294967295)",
+    "value": 4294967295,
+    "hex": "ffffffff"
+  },
+  {
+    "type": "OBJECT IDENTIFIER",
+    "value": "1.2.840.113549",
+    "hex": "062a864886f70d"
+  },
+  {
+    "type": "OCTET STRING (SIZE (1..2, ...))",
+    "value": {
+      "hex": "010203"
+    },
+    "hex": "8180810180"
+  },
+  {
+    "type": "BIT STRING",
+    "value": {
+      "hex": "f8",
+      "bitLength": 5
+    },
+    "hex": "05f8"
+  },
+  {
+    "type": "BIT STRING (SIZE (5))",
+    "value": {
+      "hex": "f8",
+      "bitLength": 5
+    },
+    "hex": "f8"
+  }
+]
