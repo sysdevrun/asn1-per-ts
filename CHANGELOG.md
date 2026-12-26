@@ -12,6 +12,12 @@ Releases before this file was added are documented in the
 [GitHub releases](https://github.com/sysdevrun/asn1-per-ts/releases)
 (`v1.0.2` through `v1.4.0`).
 
+## 2.1.0
+
+### Minor Changes
+
+- 362d887: Releases are now automated with [Changesets](https://changesets.dev). Version bumps, changelog entries, git tags and GitHub releases are generated from the changeset files merged into `main`, and the package is published to npm through OIDC trusted publishing. The library's API and behaviour are unchanged.
+
 ## 2.0.0 - 2026-09-29
 
 [Full diff](https://github.com/sysdevrun/asn1-per-ts/compare/v1.4.0...v2.0.0)
