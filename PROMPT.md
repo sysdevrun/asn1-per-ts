@@ -297,3 +297,7 @@ Check how to publish on npm, oidc token are mandatory
 ## Open and merge the Changesets pull request
 
 yes open the PR and merge it once CI passes.
+
+## Add a changeset to test a 2.1.0 release
+
+Can you create a changeset describing we now use this new npm library to release, so we test a 2.1.0 release
