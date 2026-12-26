@@ -293,3 +293,7 @@ Check how ci work. I have seen something that let GitHub actions create pr that 
 yes, set up Changesets on this branch.
 
 Check how to publish on npm, oidc token are mandatory
+
+## Open and merge the Changesets pull request
+
+yes open the PR and merge it once CI passes.
