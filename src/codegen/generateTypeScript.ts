@@ -151,7 +151,9 @@ function sequenceMembers(
   }
   for (const field of node.extensionFields ?? []) {
     const type = tsType(field.schema, mode, names, shapes, depth);
-    lines.push(`${pad}${propertyKey(field.name)}?: ${type};`);
+    // Absent when the peer did not send it, unless it has a DEFAULT.
+    const marker = field.defaultValue === undefined ? '?' : optionalMarker(field, mode);
+    lines.push(`${pad}${propertyKey(field.name)}${marker}: ${type};`);
   }
   return lines;
 }

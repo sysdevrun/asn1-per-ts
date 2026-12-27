@@ -66,7 +66,10 @@ describe('Infer — SEQUENCE', () => {
       { name: 'nickname', schema: { type: 'IA5String' }, optional: true },
       { name: 'version', schema: { type: 'INTEGER', min: 0, max: 10 }, defaultValue: 1 },
     ],
-    extensionFields: [{ name: 'note', schema: { type: 'UTF8String' } }],
+    extensionFields: [
+      { name: 'note', schema: { type: 'UTF8String' } },
+      { name: 'level', schema: { type: 'INTEGER' }, defaultValue: 9 },
+    ],
   });
 
   it('makes OPTIONAL and extension fields optional, DEFAULT fields required', () => {
@@ -76,6 +79,7 @@ describe('Infer — SEQUENCE', () => {
     type Expected = {
       id: number;
       version: number;
+      level: number;
       nickname?: string;
       note?: string;
     };
@@ -91,6 +95,7 @@ describe('Infer — SEQUENCE', () => {
       nickname?: string;
       version?: number;
       note?: string;
+      level?: number;
     };
     type Case = Expect<Equal<Input, Expected>>;
     const _case: Case = true;
@@ -106,6 +111,7 @@ describe('Infer — SEQUENCE', () => {
           nickname?: string | RawBytes;
           version?: number | RawBytes;
           note?: string | RawBytes;
+          level?: number | RawBytes;
         };
     type Case = Expect<Equal<Raw, Expected>>;
     const _case: Case = true;
@@ -116,7 +122,7 @@ describe('Infer — SEQUENCE', () => {
     const codec = createCodec(schema);
     const hex = codec.encodeToHex({ id: 5, nickname: 'hi' });
     const decoded = codec.decodeFromHex(hex);
-    expect(decoded).toEqual({ id: 5, nickname: 'hi', version: 1 });
+    expect(decoded).toEqual({ id: 5, nickname: 'hi', version: 1, level: 9 });
     // `version` is typed as required, so this compiles without a narrowing check.
     const version: number = decoded.version;
     expect(version).toBe(1);

@@ -6,10 +6,9 @@ import {
   decodeConstrainedWholeNumber,
   encodeNormallySmallNumber,
   decodeNormallySmallNumber,
-  encodeUnconstrainedLength,
-  decodeUnconstrainedLength,
+  encodeOpenType,
+  readOpenType,
   encodeValue,
-  toCompleteEncoding,
 } from '../helpers.js';
 
 export interface ChoiceAlternative {
@@ -78,12 +77,7 @@ export class ChoiceCodec implements Codec<ChoiceValue> {
         }
         buffer.writeBit(1);
         encodeNormallySmallNumber(buffer, extIdx);
-        // Encode as open type: encode to temp buffer, then write length + bytes
-        const tmp = BitBuffer.alloc();
-        encodeValue(tmp, this.extAlts[extIdx].codec, value.value);
-        const bytes = toCompleteEncoding(tmp);
-        encodeUnconstrainedLength(buffer, bytes.length);
-        buffer.writeOctets(bytes);
+        encodeOpenType(buffer, this.extAlts[extIdx].codec, value.value);
       }
     } else {
       if (rootIdx === undefined) {
@@ -110,10 +104,7 @@ export class ChoiceCodec implements Codec<ChoiceValue> {
       if (extIdx >= this.extAlts.length) {
         throw new Error(`Extension index ${extIdx} out of range for CHOICE`);
       }
-      // Decode as open type
-      const byteLen = decodeUnconstrainedLength(buffer);
-      const bytes = buffer.readOctets(byteLen);
-      const tmp = BitBuffer.from(bytes);
+      const tmp = readOpenType(buffer);
       const alt = this.extAlts[extIdx];
       return { key: alt.name, value: alt.codec.decode(tmp) };
     }
@@ -151,10 +142,7 @@ export class ChoiceCodec implements Codec<ChoiceValue> {
       if (extIdx >= this.extAlts.length) {
         throw new Error(`Extension index ${extIdx} out of range for CHOICE`);
       }
-      // Decode as open type
-      const byteLen = decodeUnconstrainedLength(buffer);
-      const bytes = buffer.readOctets(byteLen);
-      const tmp = BitBuffer.from(bytes);
+      const tmp = readOpenType(buffer);
       const alt = this.extAlts[extIdx];
       const childNode = alt.codec.decodeWithMetadata(tmp);
       const bitLength = buffer.offset - bitOffset;

@@ -4,10 +4,9 @@ import type { DecodedNode } from './DecodedNode.js';
 import {
   encodeNormallySmallLength,
   decodeNormallySmallLength,
-  encodeUnconstrainedLength,
-  decodeUnconstrainedLength,
+  encodeOpenType,
+  readOpenType,
   encodeValue,
-  toCompleteEncoding,
 } from '../helpers.js';
 
 export interface SequenceField {
@@ -73,7 +72,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
   encode(buffer: BitBuffer, value: Record<string, unknown>): void {
     // Determine which extension fields are present
-    const hasExtensions = this.extensible && this.extFields.some(f => fieldValueOf(value, f) !== undefined);
+    const hasExtensions = this.extensible && this.extFields.some(f => this.isEncoded(f, fieldValueOf(value, f)));
 
     // Extension marker bit
     if (this.extensible) {
@@ -83,20 +82,15 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
     // Root preamble bitmap
     for (const idx of this.optionalDefaultFields) {
       const field = this.rootFields[idx];
-      const fieldValue = fieldValueOf(value, field);
-      const isPresent = fieldValue !== undefined && !this.isDefaultValue(field, fieldValue);
-      buffer.writeBit(isPresent ? 1 : 0);
+      buffer.writeBit(this.isEncoded(field, fieldValueOf(value, field)) ? 1 : 0);
     }
 
     // Encode root components
-    let optIdx = 0;
     for (let i = 0; i < this.rootFields.length; i++) {
       const field = this.rootFields[i];
       if (field.optional || field.defaultValue !== undefined) {
         const fieldValue = fieldValueOf(value, field);
-        const isPresent = fieldValue !== undefined && !this.isDefaultValue(field, fieldValue);
-        optIdx++;
-        if (!isPresent) continue;
+        if (!this.isEncoded(field, fieldValue)) continue;
         encodeValue(buffer, field.codec, fieldValue);
       } else {
         // Mandatory field
@@ -115,17 +109,14 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
       // Extension presence bitmap
       for (const field of this.extFields) {
-        buffer.writeBit(fieldValueOf(value, field) !== undefined ? 1 : 0);
+        buffer.writeBit(this.isEncoded(field, fieldValueOf(value, field)) ? 1 : 0);
       }
 
       // Encode present extension fields as open type
       for (const field of this.extFields) {
-        if (fieldValueOf(value, field) !== undefined) {
-          const tmp = BitBuffer.alloc();
-          encodeValue(tmp, field.codec, fieldValueOf(value, field));
-          const bytes = toCompleteEncoding(tmp);
-          encodeUnconstrainedLength(buffer, bytes.length);
-          buffer.writeOctets(bytes);
+        const fieldValue = fieldValueOf(value, field);
+        if (this.isEncoded(field, fieldValue)) {
+          encodeOpenType(buffer, field.codec, fieldValue);
         }
       }
     }
@@ -176,14 +167,19 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
       // Decode present extension fields
       for (let i = 0; i < extCount; i++) {
         if (extPreamble[i]) {
-          const byteLen = decodeUnconstrainedLength(buffer);
-          const bytes = buffer.readOctets(byteLen);
+          const tmp = readOpenType(buffer);
           if (i < this.extFields.length) {
-            const tmp = BitBuffer.from(bytes);
             result[this.extFields[i].name] = this.extFields[i].codec.decode(tmp);
           }
           // Unknown extensions are silently skipped
         }
+      }
+    }
+
+    // Absent additions with a DEFAULT, whether or not the sender knew them
+    for (const field of this.extFields) {
+      if (field.defaultValue !== undefined && !Object.prototype.hasOwnProperty.call(result, field.name)) {
+        result[field.name] = field.defaultValue;
       }
     }
 
@@ -265,10 +261,8 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
       // Decode present extension fields
       for (let i = 0; i < extCount; i++) {
         if (extPreamble[i]) {
-          const byteLen = decodeUnconstrainedLength(buffer);
-          const bytes = buffer.readOctets(byteLen);
+          const tmp = readOpenType(buffer);
           if (i < this.extFields.length) {
-            const tmp = BitBuffer.from(bytes);
             const child = this.extFields[i].codec.decodeWithMetadata(tmp);
             child.meta.optional = this.extFields[i].optional;
             child.meta.present = true;
@@ -276,7 +270,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
             fields[this.extFields[i].name] = child;
           }
           // Unknown extensions are silently skipped
-        } else if (i < this.extFields.length) {
+        } else if (i < this.extFields.length && this.extFields[i].defaultValue === undefined) {
           const extField = this.extFields[i];
           fields[extField.name] = {
             value: undefined,
@@ -294,6 +288,25 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
       }
     }
 
+    // Absent additions with a DEFAULT, whether or not the sender knew them
+    for (const field of this.extFields) {
+      if (field.defaultValue !== undefined && !Object.prototype.hasOwnProperty.call(fields, field.name)) {
+        fields[field.name] = {
+          value: field.defaultValue,
+          meta: {
+            bitOffset: buffer.offset,
+            bitLength: 0,
+            rawBytes: new Uint8Array(0),
+            codec: field.codec,
+            optional: field.optional,
+            present: false,
+            isDefault: true,
+            isExtension: true,
+          },
+        };
+      }
+    }
+
     const bitLength = buffer.offset - bitOffset;
     return {
       value: fields,
@@ -306,8 +319,10 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
     };
   }
 
-  private isDefaultValue(field: SequenceField, value: unknown): boolean {
-    if (field.defaultValue === undefined) return false;
-    return JSON.stringify(value) === JSON.stringify(field.defaultValue);
+  /** Whether a field is written: it has a value, and not its DEFAULT (X.691 §18.5). */
+  private isEncoded(field: SequenceField, value: unknown): boolean {
+    if (value === undefined) return false;
+    if (field.defaultValue === undefined) return true;
+    return JSON.stringify(value) !== JSON.stringify(field.defaultValue);
   }
 }

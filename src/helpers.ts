@@ -3,16 +3,25 @@ import type { Codec } from './codecs/Codec.js';
 import { isRawBytes } from './RawBytes.js';
 
 /**
+ * Throw for a bound beyond 2^53. The range between two such bounds cannot be
+ * computed when either was rounded, nor can its values be held.
+ */
+function assertExactBound(bound: number): void {
+  if (!Number.isSafeInteger(bound)) {
+    throw new Error(`INTEGER bound ${bound} is beyond 2^53, which is not supported`);
+  }
+}
+
+/**
  * Number of bits needed to encode a constrained whole number with range (max - min + 1).
  * Returns 0 when range is 1 (single value, zero bits needed).
  */
 export function constrainedWholeNumberBitCount(min: number, max: number): number {
+  assertExactBound(min);
+  assertExactBound(max);
   if (min > max) throw new Error(`Invalid constraint: min=${min} > max=${max}`);
   if (max - min < 0x100000000) {
     return max === min ? 0 : 32 - Math.clz32(max - min);
-  }
-  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
-    throw new Error(`Range ${min}..${max} has a bound beyond 2^53, which is not supported`);
   }
   return (BigInt(max) - BigInt(min)).toString(2).length;
 }
@@ -214,6 +223,25 @@ export function toCompleteEncoding(buf: BitBuffer): Uint8Array {
   return buf.bitLength === 0 ? new Uint8Array(1) : buf.toUint8Array();
 }
 
+/** Encode a value as an open type (X.691 §10.2): a length and a complete encoding. */
+export function encodeOpenType(buf: BitBuffer, codec: Codec<unknown>, value: unknown): void {
+  const tmp = BitBuffer.alloc();
+  encodeValue(tmp, codec, value);
+  const bytes = toCompleteEncoding(tmp);
+  encodeUnconstrainedLength(buf, bytes.length);
+  buf.writeOctets(bytes);
+}
+
+/**
+ * Read the octets of an open type into a buffer of their own. A complete
+ * encoding is never empty, so neither is an open type.
+ */
+export function readOpenType(buf: BitBuffer): BitBuffer {
+  const length = decodeUnconstrainedLength(buf);
+  if (length === 0) throw new Error('Open type must have at least one octet');
+  return BitBuffer.from(buf.readOctets(length));
+}
+
 /**
  * Encode a normally small non-negative whole number (X.691 §10.6).
  *   value < 64:  0 + 6-bit value
@@ -263,9 +291,7 @@ export function encodeSemiConstrainedWholeNumber(
 export function decodeSemiConstrainedWholeNumber(
   buf: BitBuffer, min: number
 ): number {
-  const len = decodeUnconstrainedLength(buf);
-  const bytes = buf.readOctets(len);
-  return toSafeNumber(bytesToUnsignedInt(bytes) + BigInt(min));
+  return toSafeNumber(bytesToUnsignedInt(readIntegerOctets(buf)) + BigInt(min));
 }
 
 /**
@@ -284,9 +310,14 @@ export function encodeUnconstrainedWholeNumber(
  * Decode an unconstrained whole number (X.691 §10.8).
  */
 export function decodeUnconstrainedWholeNumber(buf: BitBuffer): number {
-  const len = decodeUnconstrainedLength(buf);
-  const bytes = buf.readOctets(len);
-  return toSafeNumber(bytesToSignedInt(bytes));
+  return toSafeNumber(bytesToSignedInt(readIntegerOctets(buf)));
+}
+
+/** Read the length and octets of an INTEGER. Every value takes at least one octet. */
+function readIntegerOctets(buf: BitBuffer): Uint8Array {
+  const length = decodeUnconstrainedLength(buf);
+  if (length === 0) throw new Error('INTEGER must have at least one octet');
+  return buf.readOctets(length);
 }
 
 /** Convert to a number, refusing to round. */

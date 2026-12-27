@@ -43,6 +43,12 @@ type DecodesToOptionalProperty<F> = F extends { defaultValue: undefined }
 
 type IsDeclaredOptional<F> = F extends { optional: true } ? true : false;
 
+type HasDefault<F> = F extends { defaultValue: undefined }
+  ? false
+  : F extends { defaultValue: unknown }
+    ? true
+    : false;
+
 /** A field may be omitted when encoding if it is OPTIONAL or has a DEFAULT. */
 type IsOmittableOnEncode<F> = F extends { defaultValue: undefined }
   ? IsDeclaredOptional<F>
@@ -130,9 +136,14 @@ type InferRootFields<F extends readonly SchemaField[], R extends SchemaRegistry,
   [K in F[number] as DecodesToOptionalProperty<K> extends true ? K['name'] : never]?: Infer<K['schema'], R, D>;
 };
 
-/** Extension additions are absent whenever the peer did not send them. */
+/**
+ * Extension additions are absent whenever the peer did not send them, unless
+ * they have a DEFAULT to take its place.
+ */
 type InferExtensionFields<F extends readonly SchemaField[], R extends SchemaRegistry, D extends number> = {
-  [K in F[number] as K['name']]?: Infer<K['schema'], R, D>;
+  [K in F[number] as HasDefault<K> extends true ? K['name'] : never]: Infer<K['schema'], R, D>;
+} & {
+  [K in F[number] as HasDefault<K> extends true ? never : K['name']]?: Infer<K['schema'], R, D>;
 };
 
 /* -------------------------------------------------------------------------
@@ -266,7 +277,11 @@ type InferMetadataSequence<S, R extends SchemaRegistry, D extends number> = Simp
     ? { [K in F[number] as K['name']]: InferMetadataField<K, R, D> }
     : unknown) &
     (S extends { extensionFields: infer E extends readonly SchemaField[] }
-      ? { [K in E[number] as K['name']]: MaybeAbsentNode<InferMetadata<K['schema'], R, D>> }
+      ? {
+          [K in E[number] as K['name']]: HasDefault<K> extends true
+            ? InferMetadata<K['schema'], R, D>
+            : MaybeAbsentNode<InferMetadata<K['schema'], R, D>>;
+        }
       : unknown)
 >;
 

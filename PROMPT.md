@@ -336,3 +336,13 @@ If nothing is found, release 2.2.0
 merge #51 then #50 to release 2.2.0
 
 Do you know if the other software have defects our library handle
+
+## Fix the reported issues
+
+Issues have been opened in the GitHub repo.
+
+Check if the issues are real. The reporter may be wrong so double check against the actual asn1 per unaligned specification.
+
+For now fix issues only, don't implement new types or features.
+
+Once done, check what the tests vectors has revealed as bugs and do the same thing

@@ -26,6 +26,7 @@ OPEN_END = 'asn1tools does not support an extensible constraint without an upper
 MIN = 'asn1tools treats SIZE (MIN..n) as unconstrained'
 EMPTY = 'asn1tools drops the octet that stands for an empty encoding; X.691 §10.1.3 requires it'
 ADDITIONS = 'pycrate encodes more than 64 additions as a number; X.691 §10.9.3.4 makes it a length'
+PARENT = 'asn1tools does not take MIN and MAX from the parent type'
 MANY = ', '.join('e%d BOOLEAN' % i for i in range(65))
 MARKER = 'pycrate treats components after the second "..." as additions; X.680 makes them root'
 
@@ -93,6 +94,13 @@ CASES = [
     ('SEQUENCE { ..., %s }' % MANY, {'e0': True}, 'asn1tools', ADDITIONS),
     ('OCTET STRING (SIZE (1..2, ...))', {'hex': '010203'}),
     ('BIT STRING', {'hex': 'f8', 'bitLength': 5}),
+    ('B (MIN..50)\nB ::= INTEGER (0..100)', 0, 'pycrate', PARENT),
+    ('B (50..MAX)\nB ::= INTEGER (0..100)', 100, 'pycrate', PARENT),
+    ('B (MIN..MAX)\nB ::= INTEGER (0..100)', 7, 'pycrate', PARENT),
+    ('B (2..MAX)\nB ::= INTEGER (0..100, ...)', 7, 'pycrate', PARENT),
+    ('B (SIZE (2..MAX))\nB ::= IA5String (SIZE (1..10))', 'ab', 'pycrate', PARENT),
+    ('B (SIZE (2..MAX))\nB ::= SEQUENCE (SIZE (1..4)) OF BOOLEAN', [True, True], 'pycrate', PARENT),
+    ('SEQUENCE { a INTEGER (0..7), ..., b INTEGER (0..255) DEFAULT 9 }', {'a': 1, 'b': 10}),
     ('BIT STRING (SIZE (5))', {'hex': 'f8', 'bitLength': 5}),
 ]
 
