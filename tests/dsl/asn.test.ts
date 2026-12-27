@@ -79,6 +79,19 @@ describe('asn DSL — SEQUENCE', () => {
     expect(c).toBe(true);
   });
 
+  it('makes an extension addition with a DEFAULT required after decoding', () => {
+    const Extensible = asn.sequence(
+      { id: asn.integer({ min: 0, max: 255 }) },
+      { extensions: { level: asn.integer().default(9) } },
+    );
+    type Case = Expect<Equal<TypeOf<typeof Extensible>, { id: number; level: number }>>;
+    const c: Case = true;
+
+    const codec = asn.codec(Extensible);
+    expect(codec.decode(codec.encode({ id: 1 }))).toEqual({ id: 1, level: 9 });
+    expect(c).toBe(true);
+  });
+
   it('refuses field names JavaScript would reorder', () => {
     // Object key order is the PER encoding order, and integer-like keys are
     // hoisted by the engine — a silently wrong encoding rather than an error.

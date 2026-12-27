@@ -9,6 +9,15 @@ export const ASN1_GRAMMAR = `
     return arr.filter(function(x) { return x != null; });
   }
 
+  // Parse an integer that JavaScript has to hold exactly.
+  function exactNumber(digits) {
+    var value = parseInt(digits, 10);
+    if (BigInt(digits) !== BigInt(value)) {
+      error("Number " + digits + " is beyond 2^53 and would be rounded, which is not supported");
+    }
+    return value;
+  }
+
   // Split components around "...". A second marker ends the extension additions
   // and what follows belongs to the root again (X.680, ExtensionEndMarker).
   function splitExtensions(items) {
@@ -261,25 +270,32 @@ ConstraintSpec
       if (extMarker) { inner.extensible = true; }
       return inner;
     }
-  / min:ConstraintValue _ ".." _ max:ConstraintValue extMarker:(_ "," _ "...")?
+  / min:$LowerBound _ ".." _ max:$UpperBound extMarker:(_ "," _ "...")?
     {
       var result = {};
-      if (min !== null) result.min = min;
-      if (max !== null) result.max = max;
+      // Between two bounds, one beyond 2^53 is left for the codec to refuse on use,
+      // so that the other types of the module stay usable. It does not check a lone
+      // lower bound, because those are fine when exact.
+      if (min !== "MIN") result.min = max === "MAX" ? exactNumber(min) : parseInt(min, 10);
+      if (max !== "MAX") result.max = parseInt(max, 10);
       if (extMarker) result.extensible = true;
       return result;
     }
-  / val:ConstraintValue extMarker:(_ "," _ "...")?
+  / val:$Digits extMarker:(_ "," _ "...")?
     {
-      var result = { min: val, max: val };
+      var value = parseInt(val, 10);
+      var result = { min: value, max: value };
       if (extMarker) result.extensible = true;
       return result;
     }
 
-ConstraintValue
-  = "MIN" { return undefined; }
-  / "MAX" { return undefined; }
-  / Number
+LowerBound
+  = "MIN"
+  / Digits
+
+UpperBound
+  = "MAX"
+  / Digits
 
 ReferencedType
   = name:TypeReference !(_ "::=")
@@ -299,7 +315,10 @@ IdentifierPart
   / $("-" &[A-Za-z0-9])
 
 Number
-  = sign:"-"? digits:[0-9]+ { return parseInt((sign || "") + digits.join(""), 10); }
+  = digits:$Digits { return exactNumber(digits); }
+
+Digits
+  = "-"? [0-9]+
 
 QuotedString
   = '"' chars:[^"]* '"' { return chars.join(""); }

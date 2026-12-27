@@ -28,7 +28,11 @@ type IsOmittable<F> = IsOptionalField<F> extends true ? true : IsDefaultField<F>
 type SequenceOut<F extends Fields, E extends Fields> = Simplify<
   { [K in keyof F as IsOptionalField<F[K]> extends true ? never : K]: TypeOf<F[K]> } & {
     [K in keyof F as IsOptionalField<F[K]> extends true ? K : never]?: TypeOf<F[K]>;
-  } & { [K in keyof E]?: TypeOf<E[K]> }
+  } & {
+    [K in keyof E as IsDefaultField<E[K]> extends true ? K : never]: TypeOf<E[K]>;
+  } & {
+    [K in keyof E as IsDefaultField<E[K]> extends true ? never : K]?: TypeOf<E[K]>;
+  }
 >;
 
 type SequenceIn<F extends Fields, E extends Fields> = Simplify<
@@ -46,7 +50,11 @@ type SequenceNode<F extends Fields, E extends Fields> = DecodedNode<
       [K in keyof F]: IsOptionalField<F[K]> extends true
         ? MaybeAbsentNode<NodeOf<F[K]>>
         : NodeOf<F[K]>;
-    } & { [K in keyof E]: MaybeAbsentNode<NodeOf<E[K]>> }
+    } & {
+      [K in keyof E]: IsDefaultField<E[K]> extends true
+        ? NodeOf<E[K]>
+        : MaybeAbsentNode<NodeOf<E[K]>>;
+    }
   >
 >;
 

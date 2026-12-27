@@ -279,6 +279,10 @@ class Generator:
                 if (optional and self.chance(.4)) or (default is not None and v[1] == default):
                     continue
                 theirs[name], ours[name] = v
+            # An absent addition decodes to its default. pycrate would encode it if given.
+            for name, _, _, _, default in extra:
+                if default is not None:
+                    ours.setdefault(name, default)
             return theirs, ours
         return 'SEQUENCE { %s }' % ', '.join(parts), value
 

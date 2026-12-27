@@ -269,6 +269,25 @@
     "note": "asn1tools does not support an extensible constraint without an upper bound"
   },
   {
+    "type": "INTEGER (MIN..MAX, ...)",
+    "value": 5,
+    "hex": "008280",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "OCTET STRING (SIZE (MIN..MAX, ...))",
+    "value": {
+      "hex": "01"
+    },
+    "hex": "008080",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "IA5String (SIZE (MIN..MAX, ...))",
+    "value": "a",
+    "hex": "00e1"
+  },
+  {
     "type": "OBJECT IDENTIFIER",
     "value": "1.2.840.113549",
     "hex": "062a864886f70d"
@@ -390,6 +409,53 @@
       "bitLength": 5
     },
     "hex": "05f8"
+  },
+  {
+    "type": "B (MIN..50)\nB ::= INTEGER (0..100)",
+    "value": 0,
+    "hex": "00",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "B (50..MAX)\nB ::= INTEGER (0..100)",
+    "value": 100,
+    "hex": "c8",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "B (MIN..MAX)\nB ::= INTEGER (0..100)",
+    "value": 7,
+    "hex": "0e",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "B (2..MAX)\nB ::= INTEGER (0..100, ...)",
+    "value": 7,
+    "hex": "0a",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "B (SIZE (2..MAX))\nB ::= IA5String (SIZE (1..10))",
+    "value": "ab",
+    "hex": "0c3880",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "B (SIZE (2..MAX))\nB ::= SEQUENCE (SIZE (1..4)) OF BOOLEAN",
+    "value": [
+      true,
+      true
+    ],
+    "hex": "30",
+    "note": "asn1tools does not take MIN and MAX from the parent type"
+  },
+  {
+    "type": "SEQUENCE { a INTEGER (0..7), ..., b INTEGER (0..255) DEFAULT 9 }",
+    "value": {
+      "a": 1,
+      "b": 10
+    },
+    "hex": "901010a0"
   },
   {
     "type": "BIT STRING (SIZE (5))",

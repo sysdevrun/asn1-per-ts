@@ -172,11 +172,16 @@ describe('generateTypeScript', () => {
       A: {
         type: 'SEQUENCE',
         fields: [{ name: 'x', schema: { type: 'BOOLEAN' } }],
-        extensionFields: [{ name: 'y', schema: { type: 'BOOLEAN' } }],
+        extensionFields: [
+          { name: 'y', schema: { type: 'BOOLEAN' } },
+          { name: 'z', schema: { type: 'BOOLEAN' }, defaultValue: false },
+        ],
       },
     });
     expect(out).toContain('x: boolean;');
     expect(out).toContain('y?: boolean;');
+    expect(out).toContain('z: boolean;'); // the decoder fills in a DEFAULT
+    expect(out).toContain('z?: boolean;'); // and the encoder accepts its absence
   });
 
   it('names a structure that matches another type instead of inlining it', () => {

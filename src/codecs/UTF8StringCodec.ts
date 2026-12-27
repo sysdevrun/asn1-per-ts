@@ -152,6 +152,10 @@ export class UTF8StringCodec implements Codec<string> {
       checkSize([...value].length, this.config, 'String length');
     }
 
+    // TextEncoder would write U+FFFD for it.
+    if (/\p{Surrogate}/u.test(value)) {
+      throw new Error('UTF8String has an unpaired surrogate, which UTF-8 cannot represent');
+    }
     const bytes = new TextEncoder().encode(value);
     encodeUnconstrainedLength(buffer, bytes.length);
     buffer.writeOctets(bytes);
@@ -159,7 +163,13 @@ export class UTF8StringCodec implements Codec<string> {
 
   private decodeAsOctets(buffer: BitBuffer): string {
     const len = decodeUnconstrainedLength(buffer);
-    return new TextDecoder().decode(buffer.readOctets(len));
+    const bytes = buffer.readOctets(len);
+    try {
+      // `ignoreBOM` keeps a leading U+FEFF, which is part of the value.
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      throw new Error('UTF8String is not valid UTF-8');
+    }
   }
 
   decodeWithMetadata(buffer: BitBuffer): DecodedNode {

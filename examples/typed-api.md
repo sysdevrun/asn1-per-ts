@@ -136,7 +136,7 @@ const codec = new SchemaCodec({
 | `id` (mandatory) | required | required |
 | `nickname` (`OPTIONAL`) | optional | optional — absent when not encoded |
 | `version` (`DEFAULT 1`) | optional — omit to use the default | **required** — `decode()` fills in `1` |
-| `note` (extension) | optional | optional — absent when the peer omits it |
+| `note` (extension) | optional | optional — absent when the peer omits it, unless it has a `DEFAULT` |
 
 So a DEFAULT field can be omitted when encoding and never has to be
 null-checked after decoding:

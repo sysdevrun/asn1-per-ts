@@ -271,6 +271,10 @@ Constraints are enforced at runtime by the codecs, in every front-end. They do
 not appear in the TypeScript types — an `INTEGER (0..255)` is a `number`, because
 TypeScript has no integer range types.
 
+A constraint on a type reference narrows the referenced type, and `MIN` and `MAX`
+stand for its bounds. With `Percent ::= INTEGER (0..100)`, `Percent (MIN..50)` is
+`{ "type": "INTEGER", "min": 0, "max": 50 }`. The same holds for sizes.
+
 ### Size constraints (strings, BIT STRING, OCTET STRING, SEQUENCE OF)
 
 ```asn1
@@ -337,7 +341,11 @@ Produces `SchemaNode`:
 - The same pattern applies to `extensionValues` (ENUMERATED) and `extensionAlternatives` (CHOICE).
 
 Extension additions decode as optional: a peer that does not send them leaves
-those fields absent.
+those fields absent, or at their `DEFAULT` value if they have one.
+
+The alternatives of a CHOICE are indexed in the order of their tags. With
+`AUTOMATIC TAGS` that is the order they are written in; for other modules the
+converter sorts `alternatives` by tag.
 
 ### OPTIONAL and DEFAULT fields
 

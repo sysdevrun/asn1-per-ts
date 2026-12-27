@@ -30,6 +30,8 @@ from asn1tools.codecs import compiler, uper  # noqa: E402
 
 MAX_OCTETS = 1000  # leaves out fragmented lengths, which are not supported
 STRINGS = {'IA5String': 128, 'VisibleString': 95, 'NumericString': None, 'PrintableString': None}
+# It encodes the value and does not fill it in when decoding; X.691 §18.5 omits it.
+ADDITION_DEFAULT = 'extension addition with its DEFAULT value, which asn1tools encodes'
 
 
 class Unsupported(Exception):
@@ -90,6 +92,8 @@ def convert(t, value):
     if name in ('Sequence', 'Set', 'AdditionGroup'):
         out = {m.name: convert(m, value[m.name]) for m in t.root_members if m.name in value}
         for key, member in additions(t):
+            if member.default is not None and value.get(key, member.default) == member.default:
+                raise Unsupported(ADDITION_DEFAULT)
             if kind(member) == 'AdditionGroup':
                 group = convert(member, value)
                 if group:
