@@ -29,6 +29,15 @@ export interface SequenceOptions {
 }
 
 /**
+ * Read a field, ignoring what every object inherits: `constructor` and `toString`
+ * are valid field names, and must not look present in `{}`.
+ */
+function fieldValueOf(value: Record<string, unknown>, { name }: SequenceField): unknown {
+  const inherited = name in Object.prototype && !Object.prototype.hasOwnProperty.call(value, name);
+  return inherited ? undefined : value[name];
+}
+
+/**
  * PER unaligned SEQUENCE codec (X.691 §18).
  * Encodes a preamble bitmap for OPTIONAL/DEFAULT fields,
  * then each present component in definition order.
@@ -64,7 +73,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
   encode(buffer: BitBuffer, value: Record<string, unknown>): void {
     // Determine which extension fields are present
-    const hasExtensions = this.extensible && this.extFields.some(f => value[f.name] !== undefined);
+    const hasExtensions = this.extensible && this.extFields.some(f => fieldValueOf(value, f) !== undefined);
 
     // Extension marker bit
     if (this.extensible) {
@@ -74,7 +83,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
     // Root preamble bitmap
     for (const idx of this.optionalDefaultFields) {
       const field = this.rootFields[idx];
-      const fieldValue = value[field.name];
+      const fieldValue = fieldValueOf(value, field);
       const isPresent = fieldValue !== undefined && !this.isDefaultValue(field, fieldValue);
       buffer.writeBit(isPresent ? 1 : 0);
     }
@@ -84,17 +93,17 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
     for (let i = 0; i < this.rootFields.length; i++) {
       const field = this.rootFields[i];
       if (field.optional || field.defaultValue !== undefined) {
-        const fieldValue = value[field.name];
+        const fieldValue = fieldValueOf(value, field);
         const isPresent = fieldValue !== undefined && !this.isDefaultValue(field, fieldValue);
         optIdx++;
         if (!isPresent) continue;
         encodeValue(buffer, field.codec, fieldValue);
       } else {
         // Mandatory field
-        if (value[field.name] === undefined) {
+        if (fieldValueOf(value, field) === undefined) {
           throw new Error(`Missing mandatory field: '${field.name}'`);
         }
-        encodeValue(buffer, field.codec, value[field.name]);
+        encodeValue(buffer, field.codec, fieldValueOf(value, field));
       }
     }
 
@@ -106,14 +115,14 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
       // Extension presence bitmap
       for (const field of this.extFields) {
-        buffer.writeBit(value[field.name] !== undefined ? 1 : 0);
+        buffer.writeBit(fieldValueOf(value, field) !== undefined ? 1 : 0);
       }
 
       // Encode present extension fields as open type
       for (const field of this.extFields) {
-        if (value[field.name] !== undefined) {
+        if (fieldValueOf(value, field) !== undefined) {
           const tmp = BitBuffer.alloc();
-          encodeValue(tmp, field.codec, value[field.name]);
+          encodeValue(tmp, field.codec, fieldValueOf(value, field));
           const bytes = toCompleteEncoding(tmp);
           encodeUnconstrainedLength(buffer, bytes.length);
           buffer.writeOctets(bytes);

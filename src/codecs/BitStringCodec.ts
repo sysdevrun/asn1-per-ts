@@ -32,6 +32,11 @@ export class BitStringCodec implements Codec<BitStringValue> {
   }
 
   encode(buffer: BitBuffer, value: BitStringValue): void {
+    if (value.data.length * 8 < value.bitLength) {
+      throw new Error(
+        `BIT STRING: bitLength ${value.bitLength} exceeds the ${value.data.length} bytes of data`
+      );
+    }
     encodeSize(buffer, value.bitLength, this.constraints, 'BIT STRING length');
     this.writeBits(buffer, value, value.bitLength);
   }

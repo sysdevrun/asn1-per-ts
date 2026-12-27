@@ -56,6 +56,10 @@ export class IntegerCodec implements Codec<number> {
   encode(buffer: BitBuffer, value: number): void {
     const { min, max } = this.constraints;
 
+    if (!Number.isSafeInteger(value)) {
+      throw new Error(`INTEGER must be a whole number within 2^53, got ${String(value)}`);
+    }
+
     if (this.isExtensible) {
       const inRoot = value >= (min ?? -Infinity) && value <= (max ?? Infinity);
       buffer.writeBit(inRoot ? 0 : 1);

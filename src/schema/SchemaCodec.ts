@@ -9,9 +9,10 @@ import type { RawEncoder, TypedCodec } from './TypedCodec.js';
 
 /** Convert a hex string to the bytes it represents. */
 function hexToBytes(hex: string): Uint8Array {
-  const pairs = hex.match(/.{1,2}/g);
-  if (!pairs) return new Uint8Array(0);
-  return new Uint8Array(pairs.map(byte => parseInt(byte, 16)));
+  if (hex.length % 2 !== 0 || /[^0-9a-f]/i.test(hex)) {
+    throw new Error('Invalid hex: expected an even number of hex digits');
+  }
+  return Uint8Array.from(hex.match(/../g) ?? [], byte => parseInt(byte, 16));
 }
 
 /**

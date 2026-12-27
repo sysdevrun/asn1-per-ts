@@ -16,8 +16,11 @@ These throw.
 
 - Lengths of 16384 or more, which PER splits into fragments. This includes any
   fixed size of 65536 or more.
-- `INTEGER` bounds beyond 2^53, such as `(0..18446744073709551615)`. Values are
-  JavaScript numbers, so this needs `bigint`.
+- `INTEGER` values or bounds beyond 2^53, such as `(0..18446744073709551615)`.
+  Values are JavaScript numbers, so this needs `bigint`.
+- Extension values this schema does not know: an unknown `ENUMERATED` value or
+  `CHOICE` alternative makes the whole message undecodable. Unknown fields of a
+  `SEQUENCE` are skipped.
 
 ## Unsupported ASN.1 notation
 
@@ -37,3 +40,4 @@ The parser throws on all of these.
 - **Module level**: `IMPORTS`, `EXPORTS`, value assignments, value sets,
   parameterized types, information object classes, several modules per file
 - **Block comments**: `/* */`
+- **Type names that start with a built-in type**, such as `NULLABLE` or `INTEGERS`

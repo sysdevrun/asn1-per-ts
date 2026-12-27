@@ -5,7 +5,8 @@
     python3 tests/interop/fuzz.py [seed] [types]
     npx jest tests/interop
 
-The output is not committed; uper.test.ts uses it when it is there.
+The output is not committed; uper.test.ts uses it when it is there. Each vector also
+has corrupted copies of the encoding, with what pycrate makes of them.
 """
 import contextlib
 import importlib.util
@@ -13,6 +14,8 @@ import io
 import json
 import pathlib
 import random
+import resource
+import signal
 import sys
 import tempfile
 
@@ -42,6 +45,8 @@ class Generator:
     def __init__(self, seed, for_pycrate):
         self.r = random.Random(seed)
         self.for_pycrate = for_pycrate
+        self.definitions = []
+        self.prefix = 'S%d' % seed
 
     def chance(self, p):
         return self.r.random() < p
@@ -69,7 +74,7 @@ class Generator:
 
         def length():
             if extensible and self.chance(.4):
-                return self.r.randint(0, largest + 4)
+                return self.r.choice([127, 128, 200, self.r.randint(0, largest + 4), self.r.randint(0, largest + 4)])
             return self.r.randint(low, max(low, min(high, largest)))
         return ' (SIZE (%s%s))' % (text, ', ...' if extensible else ''), length
 
@@ -77,7 +82,46 @@ class Generator:
         simple = [self.boolean, self.null, self.integer, self.integer, self.integer, self.enumerated,
                   self.bit_string, self.octet_string, self.string, self.string, self.string, self.oid]
         nested = [self.sequence] * 3 + [self.choice] * 2 + [self.sequence_of] * 2
+        if depth < 3 and self.chance(.15):
+            return self.r.choice([self.named, self.constrained_reference, self.recursive])(depth)
         return self.r.choice(simple + (nested if depth < 3 else []))(depth)
+
+    def define(self, text=None):
+        self.definitions.append([self.prefix + '-R%d' % len(self.definitions), text])
+        return self.definitions[-1]
+
+    def named(self, depth):
+        text, value = self.any_type(depth + 1)
+        return self.define(text)[0], value
+
+    def constrained_reference(self, _depth):
+        size, length = self.size()
+
+        def value():
+            v = ''.join(self.r.choice(ALPHABETS['VisibleString']) for _ in range(length()))
+            return v, v
+        return self.define('VisibleString')[0] + size, value
+
+    def recursive(self, depth):
+        definition = self.define()
+        name = definition[0]
+        text, inner = self.any_type(depth + 2)
+        as_choice = self.chance(.5)
+        # The reference comes last: pycrate writes the innermost values for fields after it.
+        definition[1] = ('CHOICE { end %s, more %s }' if as_choice else 'SEQUENCE { item %s, next %s OPTIONAL }') % (text, name)
+
+        def value(level=0):
+            again = level < 3 and self.chance(.5)
+            if as_choice:
+                key = 'more' if again else 'end'
+                theirs, ours = value(level + 1) if again else inner()
+                return (key, theirs), {'key': key, 'value': ours}
+            theirs, ours = {}, {}
+            if again:
+                theirs['next'], ours['next'] = value(level + 1)
+            theirs['item'], ours['item'] = inner()
+            return theirs, ours
+        return name, value
 
     def boolean(self, _depth):
         def value():
@@ -114,7 +158,7 @@ class Generator:
         items = [n + ('(%d)' % numbers[i] if numbered and self.chance(.8) else '') for i, n in enumerate(names)]
         if self.chance(.4):
             items.append('...')
-            for i in range(self.r.choice([0, 1, 3, 70])):
+            for i in range(self.r.choice([0, 1, 3, 64, 65, 70])):
                 names.append('x%d' % i)
                 items.append('x%d(%d)' % (i, 1000 + i))
 
@@ -153,7 +197,7 @@ class Generator:
     def oid(self, _depth):
         def value():
             arcs = [self.r.randint(0, 2), self.r.randint(0, 39)]
-            arcs += [self.number(17) for _ in range(self.r.randint(1, 5))]
+            arcs += [self.number(self.r.choice([7, 14, 32, 128])) for _ in range(self.r.randint(0, 5))]
             return tuple(arcs), '.'.join(map(str, arcs))
         return 'OBJECT IDENTIFIER', value
 
@@ -191,11 +235,18 @@ class Generator:
             if may_omit and self.chance(.35):
                 optional = True
                 text += ' OPTIONAL'
-            elif may_omit and text == 'BOOLEAN' and self.chance(.5):
-                default = True
-                text += ' DEFAULT TRUE'
+            elif may_omit and self.chance(.5):
+                default = self.default_for(text, value()[1])
+                if default is not None:
+                    text += ' DEFAULT %s' % str(default).upper() if text == 'BOOLEAN' else ' DEFAULT %s' % default
             out.append((prefix + str(i), text, value, optional, default))
         return out
+
+    @staticmethod
+    def default_for(text, value):
+        if text == 'BOOLEAN' or text.startswith('INTEGER') or (text.startswith('ENUM') and value.startswith('e')):
+            return value
+        return None
 
     def sequence(self, depth):
         root = self.members('a', self.r.randint(0, 7), depth)
@@ -203,7 +254,7 @@ class Generator:
         extensible = self.chance(.45)
         if extensible:
             counts = [0, 1, 2, 3, 5, 9, 64] if depth < 2 else [0, 1, 2]
-            extra = self.members('x', self.r.choice(counts), depth, may_omit=False)
+            extra = self.members('x', self.r.choice(counts), depth)
             if extra and self.chance(.3):
                 tail = self.members('z', self.r.randint(1, 2), depth)
         text = lambda members: ['%s %s' % m[:2] for m in members]
@@ -223,16 +274,65 @@ class Generator:
                         ours[name] = default
                     continue
                 theirs[name], ours[name] = member_value()
-            for name, _, member_value, _, _ in extra[:self.r.randint(0, len(extra))]:
-                theirs[name], ours[name] = member_value()
+            for name, _, member_value, optional, default in extra[:self.r.randint(0, len(extra))]:
+                v = member_value()
+                if (optional and self.chance(.4)) or (default is not None and v[1] == default):
+                    continue
+                theirs[name], ours[name] = v
             return theirs, ours
         return 'SEQUENCE { %s }' % ', '.join(parts), value
 
 
+def corrupt(encoded):
+    data = bytearray(encoded)
+    form = rng.randrange(4)
+    if form == 0:
+        data[rng.randrange(len(data))] ^= 1 << rng.randrange(8)
+    elif form == 1:
+        data[rng.randrange(len(data))] = rng.randrange(256)
+        data += bytes(8)
+    elif form == 2:
+        del data[rng.randrange(len(data)):]
+    else:
+        data = bytearray(rng.randrange(256) for _ in range(rng.randint(1, 12)))
+    return bytes(data)
+
+
+def reencode(codec, data):
+    """Decode and encode again, or None if pycrate rejects the data."""
+    signal.setitimer(signal.ITIMER_REAL, 0.5)
+    try:
+        codec.from_uper(data)
+        return codec.to_uper().hex()
+    except Exception:
+        return None
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        codec.reset_val()
+
+
+def give_up(_signal, _frame):
+    raise TimeoutError
+
+
+def generate(for_pycrate):
+    types = []
+    for i in range(TYPES):
+        generator = Generator(SEED + i, for_pycrate)
+        text, value = generator.any_type()
+        types.append(('\n'.join('%s ::= %s' % tuple(d) for d in generator.definitions), text, value))
+    return types
+
+
+# A damaged length can ask for an endless list of empty items.
+signal.signal(signal.SIGALRM, give_up)
+resource.setrlimit(resource.RLIMIT_AS, (3 * 2 ** 30, 3 * 2 ** 30))
+
+rng = random.Random(SEED)
 ASN1CodecPER.CANONICAL = True
-notation = [g.any_type()[0] for g in (Generator(SEED + i, for_pycrate=False) for i in range(TYPES))]
-generators = [Generator(SEED + i, for_pycrate=True).any_type() for i in range(TYPES)]
-module = '\n'.join('T%d ::= %s' % (i, text) for i, (text, _) in enumerate(generators))
+notation = generate(for_pycrate=False)
+generators = generate(for_pycrate=True)
+module = '\n'.join('%s\nT%d ::= %s' % (definitions, i, text) for i, (definitions, text, _) in enumerate(generators))
 with contextlib.redirect_stdout(io.StringIO()):
     compile_text('M DEFINITIONS AUTOMATIC TAGS ::= BEGIN\n%s\nEND' % module)
     path = tempfile.mktemp(suffix='.py')
@@ -242,11 +342,19 @@ with contextlib.redirect_stdout(io.StringIO()):
     spec.loader.exec_module(generated)
 
 vectors = []
-for i, (_, value) in enumerate(generators):
+for i, (_, _, value) in enumerate(generators):
     codec = getattr(generated.M, 'T%d' % i)
     for _ in range(VALUES_PER_TYPE):
         theirs, ours = value()
         codec.set_val(theirs)
-        vectors.append({'type': notation[i], 'value': ours, 'hex': codec.to_uper().hex()})
+        encoded = codec.to_uper()
+        corrupted = [corrupt(encoded) for _ in range(2)]
+        vectors.append({
+            'definitions': notation[i][0],
+            'type': notation[i][1],
+            'value': ours,
+            'hex': encoded.hex(),
+            'corrupted': [[data.hex(), reencode(codec, data)] for data in corrupted],
+        })
 OUT.write_text(json.dumps(vectors))
 print('Wrote %d vectors for seed %d to %s' % (len(vectors), SEED, OUT))
