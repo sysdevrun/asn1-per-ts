@@ -330,3 +330,9 @@ Merge pr 49.
 Then try to fuzz the library to find more encoding issues.
 
 If nothing is found, release 2.2.0
+
+## Release 2.2.0
+
+merge #51 then #50 to release 2.2.0
+
+Do you know if the other software have defects our library handle
