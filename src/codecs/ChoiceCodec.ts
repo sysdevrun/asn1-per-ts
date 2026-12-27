@@ -9,6 +9,7 @@ import {
   encodeUnconstrainedLength,
   decodeUnconstrainedLength,
   encodeValue,
+  toCompleteEncoding,
 } from '../helpers.js';
 
 export interface ChoiceAlternative {
@@ -80,7 +81,7 @@ export class ChoiceCodec implements Codec<ChoiceValue> {
         // Encode as open type: encode to temp buffer, then write length + bytes
         const tmp = BitBuffer.alloc();
         encodeValue(tmp, this.extAlts[extIdx].codec, value.value);
-        const bytes = tmp.toUint8Array();
+        const bytes = toCompleteEncoding(tmp);
         encodeUnconstrainedLength(buffer, bytes.length);
         buffer.writeOctets(bytes);
       }

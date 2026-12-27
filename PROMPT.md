@@ -306,3 +306,19 @@ Can you create a changeset describing we now use this new npm library to release
 
 yes open the PR and merge it once CI passes.
 Then merge the pr for a new release
+
+## Audit the TODO list and README
+
+Is there a list of "to be implemented" features?
+Is it up to date?
+
+Is readme up to date?
+
+## Fix the encoding bugs for 2.1.0
+
+No one used 2.0.0
+Go for fixing on a 2.1.0
+
+## Borrow test suites from other tools
+
+Can you borrow tests suite from other tools and run them against this library to check we are good

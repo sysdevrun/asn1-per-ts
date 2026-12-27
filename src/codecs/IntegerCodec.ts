@@ -47,18 +47,22 @@ export class IntegerCodec implements Codec<number> {
     return constrainedWholeNumberBitCount(this.constraints.min!, this.constraints.max!);
   }
 
-  encode(buffer: BitBuffer, value: number): void {
+  /** `extensible` only means something when there is a range to extend. */
+  private get isExtensible(): boolean {
     const { min, max, extensible } = this.constraints;
+    return extensible === true && (min !== undefined || max !== undefined);
+  }
 
-    if (extensible && min !== undefined && max !== undefined) {
-      if (value >= min && value <= max) {
-        buffer.writeBit(0);
-        encodeConstrainedWholeNumber(buffer, value, min, max);
-      } else {
-        buffer.writeBit(1);
+  encode(buffer: BitBuffer, value: number): void {
+    const { min, max } = this.constraints;
+
+    if (this.isExtensible) {
+      const inRoot = value >= (min ?? -Infinity) && value <= (max ?? Infinity);
+      buffer.writeBit(inRoot ? 0 : 1);
+      if (!inRoot) {
         encodeUnconstrainedWholeNumber(buffer, value);
+        return;
       }
-      return;
     }
 
     if (min !== undefined && max !== undefined) {
@@ -66,18 +70,17 @@ export class IntegerCodec implements Codec<number> {
     } else if (min !== undefined) {
       encodeSemiConstrainedWholeNumber(buffer, value, min);
     } else {
+      if (max !== undefined && value > max) {
+        throw new Error(`Value ${value} above maximum ${max}`);
+      }
       encodeUnconstrainedWholeNumber(buffer, value);
     }
   }
 
   decode(buffer: BitBuffer): number {
-    const { min, max, extensible } = this.constraints;
+    const { min, max } = this.constraints;
 
-    if (extensible && min !== undefined && max !== undefined) {
-      const extBit = buffer.readBit();
-      if (extBit === 0) {
-        return decodeConstrainedWholeNumber(buffer, min, max);
-      }
+    if (this.isExtensible && buffer.readBit() === 1) {
       return decodeUnconstrainedWholeNumber(buffer);
     }
 

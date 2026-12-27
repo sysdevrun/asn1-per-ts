@@ -1,44 +1,39 @@
-# TODO — ASN.1 Parser Limitations
+# TODO
 
-The ASN.1 schema parser (`src/parser/`) supports a practical subset of ASN.1 notation. The following features are **not yet implemented**.
+What is wrong or missing, most serious first. Checked on 2026-12-26 by running
+each case through the library. `tests/interop/` tests the encodings of supported
+types against asn1tools and pycrate.
 
-## Unsupported Types
+## To verify
 
-- **REAL** — Floating-point type
-- **SET / SET OF** — Unordered collection types
-- **NumericString** — Digits and space only
-- **PrintableString** — Subset of ASCII
-- **BMPString** — Basic Multilingual Plane (UCS-2)
-- **GeneralizedTime / UTCTime** — Date/time types
-- **EXTERNAL / EMBEDDED PDV** — External data types
+- **`CHOICE` without `AUTOMATIC TAGS`**: X.691 orders alternatives by tag, while
+  the parser keeps the written order. This comes from reading the standard;
+  asn1tools and pycrate both behave the same way as this library.
 
-## Unsupported Constraint Types
+## Unsupported encodings
 
-- **FROM constraint** — Character alphabet restriction, e.g. `IA5String (FROM ("0".."9"))`
-- **PATTERN constraint** — Regex-like restrictions
-- **CONTAINING constraint** — `OCTET STRING (CONTAINING OtherType)`
-- **WITH COMPONENTS constraint** — Nested component constraints
-- **INCLUDES constraint** — Type inclusion
-- **UNION / INTERSECTION / EXCEPT** — Set operations on constraints
-- **Table constraints** — Information object set constraints
-- **Named number lists** — `INTEGER { first(1), second(2) }`
+These throw.
 
-## Unsupported Module Features
+- Lengths of 16384 or more, which PER splits into fragments. This includes any
+  fixed size of 65536 or more.
+- `INTEGER` bounds beyond 2^53, such as `(0..18446744073709551615)`. Values are
+  JavaScript numbers, so this needs `bigint`.
 
-- **IMPORTS / EXPORTS** — Cross-module type references
-- **Value assignments** — `myValue INTEGER ::= 42`
-- **Information objects** — CLASS, WITH SYNTAX, etc.
-- **Parameterized types** — `MyType{T} ::= SEQUENCE { value T }`
-- **Value set definitions** — `MyValues INTEGER ::= { 1 | 2 | 3 }`
+## Unsupported ASN.1 notation
 
-## Unsupported Encoding Features
+The parser throws on all of these.
 
-- **DEFAULT values** — Parsed in the AST but only simple literals (TRUE, FALSE, NULL, numbers, identifiers) are captured; complex default values are not supported
-- **COMPONENTS OF** — Including fields from another SEQUENCE
-- **Automatic tagging** — Tag mode is parsed but not used in PER encoding (PER is tag-independent)
-
-## Known Limitations
-
-- Type references are resolved by inlining (expanding the referenced type). Recursive/circular type references will cause infinite recursion.
-- The parser only handles a single module per input. Multi-module files are not supported.
-- Comments are limited to `--` single-line style. Block comments `/* */` are not supported (not standard ASN.1 anyway).
+- **Types**: `REAL`, `SET`, `SET OF`, `NumericString`, `PrintableString`,
+  `BMPString`, `GeneralizedTime`, `UTCTime`, `EXTERNAL`, `EMBEDDED PDV`
+- **Directly recursive lists**: `T ::= SEQUENCE OF T` overflows the stack.
+  Recursion through a SEQUENCE or CHOICE works.
+- **Constraints**: `FROM` (use `alphabet` in a `SchemaNode` instead), `PATTERN`,
+  `CONTAINING`, `WITH COMPONENTS`, `INCLUDES`, unions and other set operations,
+  several constraints in a row, table constraints
+- **Inside types**: named numbers (`INTEGER { first(1) }`), explicit tags
+  (`[0]`), `COMPONENTS OF`, `[[ ]]` extension groups
+- **`DEFAULT` values** other than booleans, `NULL`, integers, strings and
+  enumeration names
+- **Module level**: `IMPORTS`, `EXPORTS`, value assignments, value sets,
+  parameterized types, information object classes, several modules per file
+- **Block comments**: `/* */`

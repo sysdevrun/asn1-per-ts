@@ -5,3 +5,4 @@ coverage/
 .DS_Store
 website/node_modules/
 website/dist/
+tests/interop/fuzz-vectors.json

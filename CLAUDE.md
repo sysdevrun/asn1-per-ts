@@ -54,6 +54,7 @@ The `examples/` directory contains guides that should be sufficient for most usa
 - `RawBytes` passthrough is reached via `codec.raw`, never the default encode signatures — it used to widen every node and doubled the length of every encode error
 - `tests/fixtures/generated/sampleModule.ts` is checked-in codegen output; `tests/codegen/generatedModule.test.ts` asserts the generator still reproduces it, and ts-jest compiles it
 - The CLI lives in `src/` so the build ships it as the `asn1-per-ts` bin. Keep the argument handling in `src/cli/cli.ts` behind the `CliIo` interface — `src/cli/main.ts` is the only part that touches `fs` or `process`, and the tests drive `runCli` with an in-memory IO
+- Round-trip tests cannot catch a wrong encoding, so `tests/interop/` compares with asn1tools and pycrate. When adding or changing an encoding, add a case to `generate.py`, and run `fuzz.py` followed by `npx jest tests/interop` (`pip install asn1tools pycrate`)
 - Tests use Jest with `ts-jest` preset, test files live in `tests/` (not colocated)
 - The website imports the library source directly via a Vite alias (`asn1-per-ts` -> `../src`)
 

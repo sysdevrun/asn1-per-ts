@@ -2,11 +2,12 @@ import { BitBuffer } from '../BitBuffer.js';
 import { Codec } from './Codec.js';
 import type { DecodedNode } from './DecodedNode.js';
 import {
-  encodeNormallySmallNumber,
-  decodeNormallySmallNumber,
+  encodeNormallySmallLength,
+  decodeNormallySmallLength,
   encodeUnconstrainedLength,
   decodeUnconstrainedLength,
   encodeValue,
+  toCompleteEncoding,
 } from '../helpers.js';
 
 export interface SequenceField {
@@ -101,7 +102,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
     if (hasExtensions) {
       // Encode count of extension fields
       const extCount = this.extFields.length;
-      encodeNormallySmallNumber(buffer, extCount - 1);
+      encodeNormallySmallLength(buffer, extCount);
 
       // Extension presence bitmap
       for (const field of this.extFields) {
@@ -113,7 +114,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
         if (value[field.name] !== undefined) {
           const tmp = BitBuffer.alloc();
           encodeValue(tmp, field.codec, value[field.name]);
-          const bytes = tmp.toUint8Array();
+          const bytes = toCompleteEncoding(tmp);
           encodeUnconstrainedLength(buffer, bytes.length);
           buffer.writeOctets(bytes);
         }
@@ -155,7 +156,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
     // Decode extension additions
     if (hasExtensions) {
-      const extCount = decodeNormallySmallNumber(buffer) + 1;
+      const extCount = decodeNormallySmallLength(buffer);
 
       // Read extension presence bitmap
       const extPreamble: boolean[] = [];
@@ -244,7 +245,7 @@ export class SequenceCodec implements Codec<Record<string, unknown>> {
 
     // Decode extension additions
     if (hasExtensions) {
-      const extCount = decodeNormallySmallNumber(buffer) + 1;
+      const extCount = decodeNormallySmallLength(buffer);
 
       // Read extension presence bitmap
       const extPreamble: boolean[] = [];

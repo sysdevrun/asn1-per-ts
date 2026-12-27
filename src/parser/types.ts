@@ -45,6 +45,7 @@ export interface AsnIntegerType {
 
 export interface AsnEnumeratedType {
   kind: 'ENUMERATED';
+  /** Root values in PER order: by number, where numbers are given. */
   rootValues: string[];
   extensionValues?: string[];
 }

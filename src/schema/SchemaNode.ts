@@ -35,6 +35,7 @@ export type SchemaNode =
   | { type: 'BOOLEAN' }
   | { type: 'NULL' }
   | { type: 'INTEGER'; min?: number; max?: number; extensible?: boolean }
+  // `values` is in PER order: by ASN.1 number where the items have one.
   | { type: 'ENUMERATED'; values: readonly string[]; extensionValues?: readonly string[] }
   | { type: 'BIT STRING'; fixedSize?: number; minSize?: number; maxSize?: number; extensible?: boolean }
   | { type: 'OCTET STRING'; fixedSize?: number; minSize?: number; maxSize?: number; extensible?: boolean }

@@ -7,10 +7,14 @@ import { isRawBytes } from './RawBytes.js';
  * Returns 0 when range is 1 (single value, zero bits needed).
  */
 export function constrainedWholeNumberBitCount(min: number, max: number): number {
-  const range = max - min + 1;
-  if (range <= 0) throw new Error(`Invalid constraint: min=${min} > max=${max}`);
-  if (range === 1) return 0;
-  return Math.ceil(Math.log2(range));
+  if (min > max) throw new Error(`Invalid constraint: min=${min} > max=${max}`);
+  if (max - min < 0x100000000) {
+    return max === min ? 0 : 32 - Math.clz32(max - min);
+  }
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
+    throw new Error(`Range ${min}..${max} has a bound beyond 2^53, which is not supported`);
+  }
+  return (BigInt(max) - BigInt(min)).toString(2).length;
 }
 
 /**
@@ -25,7 +29,13 @@ export function encodeConstrainedWholeNumber(
   }
   const bitCount = constrainedWholeNumberBitCount(min, max);
   if (bitCount === 0) return;
-  buf.writeBits(value - min, bitCount);
+  if (bitCount <= 32) {
+    buf.writeBits(value - min, bitCount);
+    return;
+  }
+  const offset = BigInt(value) - BigInt(min);
+  buf.writeBits(Number(offset >> 32n), bitCount - 32);
+  buf.writeBits(Number(offset & 0xffffffffn), 32);
 }
 
 /**
@@ -36,7 +46,10 @@ export function decodeConstrainedWholeNumber(
 ): number {
   const bitCount = constrainedWholeNumberBitCount(min, max);
   if (bitCount === 0) return min;
-  return buf.readBits(bitCount) + min;
+  if (bitCount <= 32) return buf.readBits(bitCount) + min;
+  const high = BigInt(buf.readBits(bitCount - 32));
+  const low = BigInt(buf.readBits(32));
+  return Number((high << 32n) + low + BigInt(min));
 }
 
 /**
@@ -77,10 +90,9 @@ export function decodeUnconstrainedLength(buf: BitBuffer): number {
 }
 
 /**
- * Encode a constrained length determinant.
- * If range == 1, writes zero bits.
- * If range <= 65536, encodes as constrained whole number.
- * Otherwise, uses unconstrained length.
+ * Encode a constrained length determinant (X.691 §10.9.4).
+ * With an upper bound below 64K the length is a constrained whole number, which
+ * takes zero bits for a single possible value. From 64K up the bounds are ignored.
  */
 export function encodeConstrainedLength(
   buf: BitBuffer, length: number, min: number, max: number
@@ -88,9 +100,7 @@ export function encodeConstrainedLength(
   if (length < min || length > max) {
     throw new Error(`Length ${length} out of range [${min}, ${max}]`);
   }
-  const range = max - min + 1;
-  if (range === 1) return;
-  if (range <= 65536) {
+  if (max < 65536) {
     encodeConstrainedWholeNumber(buf, length, min, max);
   } else {
     encodeUnconstrainedLength(buf, length);
@@ -103,12 +113,96 @@ export function encodeConstrainedLength(
 export function decodeConstrainedLength(
   buf: BitBuffer, min: number, max: number
 ): number {
-  const range = max - min + 1;
-  if (range === 1) return min;
-  if (range <= 65536) {
+  if (max < 65536) {
     return decodeConstrainedWholeNumber(buf, min, max);
   }
   return decodeUnconstrainedLength(buf);
+}
+
+/** SIZE constraint of a string or list. `fixedSize` stands for equal bounds. */
+export interface SizeConstraints {
+  fixedSize?: number;
+  minSize?: number;
+  maxSize?: number;
+  extensible?: boolean;
+}
+
+function sizeBounds(size: SizeConstraints): { min: number; max: number; extensible: boolean } {
+  const constrained =
+    size.fixedSize !== undefined || size.minSize !== undefined || size.maxSize !== undefined;
+  return {
+    min: size.fixedSize ?? size.minSize ?? 0,
+    max: size.fixedSize ?? size.maxSize ?? Infinity,
+    extensible: constrained && size.extensible === true,
+  };
+}
+
+/** Throw unless `count` satisfies the constraint. */
+export function checkSize(count: number, size: SizeConstraints, what: string): void {
+  const { min, max } = sizeBounds(size);
+  if (count >= min && count <= max) return;
+  throw new Error(
+    size.fixedSize !== undefined
+      ? `${what} ${count} does not match fixed size ${size.fixedSize}`
+      : `${what} ${count} out of range [${min}, ${max}]`
+  );
+}
+
+/**
+ * Encode the extension bit and length that precede a sized value.
+ * `what` names the length in the error for a count that is not allowed.
+ */
+export function encodeSize(
+  buf: BitBuffer, count: number, size: SizeConstraints, what: string
+): void {
+  const { min, max, extensible } = sizeBounds(size);
+  if (extensible) {
+    const inRoot = count >= min && count <= max;
+    buf.writeBit(inRoot ? 0 : 1);
+    if (!inRoot) {
+      encodeUnconstrainedLength(buf, count);
+      return;
+    }
+  }
+  checkSize(count, size, what);
+  encodeConstrainedLength(buf, count, min, max);
+}
+
+/** Decode what {@link encodeSize} wrote and return the count. */
+export function decodeSize(buf: BitBuffer, size: SizeConstraints): number {
+  const { min, max, extensible } = sizeBounds(size);
+  if (extensible && buf.readBit() === 1) {
+    return decodeUnconstrainedLength(buf);
+  }
+  return decodeConstrainedLength(buf, min, max);
+}
+
+/**
+ * Encode a normally small length (X.691 §10.9.3.4), used for the number of
+ * extension additions. Unlike a normally small number, it counts from 1 and
+ * falls back to a plain length above 64.
+ */
+export function encodeNormallySmallLength(buf: BitBuffer, length: number): void {
+  if (length <= 64) {
+    buf.writeBit(0);
+    buf.writeBits(length - 1, 6);
+  } else {
+    buf.writeBit(1);
+    encodeUnconstrainedLength(buf, length);
+  }
+}
+
+/** Decode a normally small length. */
+export function decodeNormallySmallLength(buf: BitBuffer): number {
+  return buf.readBit() === 0 ? buf.readBits(6) + 1 : decodeUnconstrainedLength(buf);
+}
+
+/**
+ * Bytes of a complete encoding (X.691 §10.1.3). A value that takes no bits, such
+ * as NULL, still occupies one octet at the top level and inside an open type.
+ */
+export function toCompleteEncoding(buf: BitBuffer): Uint8Array {
+  return buf.bitLength === 0 ? new Uint8Array(1) : buf.toUint8Array();
 }
 
 /**
@@ -222,11 +316,12 @@ function signedIntToBytes(value: number): Uint8Array {
     return bytes;
   }
   // Negative value: extract bytes via arithmetic right shift
+  // (dividing, because >> truncates to 32 bits)
   const bytes: number[] = [];
   let v = value;
   while (v < -1) {
     bytes.unshift(v & 0xff);
-    v = v >> 8;
+    v = Math.floor(v / 256);
   }
   bytes.unshift(v & 0xff); // leading 0xff for sign
   // Trim redundant leading 0xff bytes (sign extension)
