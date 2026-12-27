@@ -158,4 +158,13 @@ describe('ObjectIdentifierCodec', () => {
       }
     });
   });
+
+  it('keeps arcs beyond 2^53 exact, as in UUID-based OIDs', () => {
+    const oid = '2.25.329800735698586629295641978511506172918';
+    const buf = BitBuffer.alloc();
+    codec.encode(buf, oid);
+    expect(buf.toHex()).toBe('146983f09da7ebcfdee0c7a1a7b2c0948cc8f9d776');
+    buf.reset();
+    expect(codec.decode(buf)).toBe(oid);
+  });
 });

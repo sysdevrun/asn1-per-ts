@@ -46,10 +46,19 @@ export function decodeConstrainedWholeNumber(
 ): number {
   const bitCount = constrainedWholeNumberBitCount(min, max);
   if (bitCount === 0) return min;
-  if (bitCount <= 32) return buf.readBits(bitCount) + min;
-  const high = BigInt(buf.readBits(bitCount - 32));
-  const low = BigInt(buf.readBits(32));
-  return Number((high << 32n) + low + BigInt(min));
+  let value: number;
+  if (bitCount <= 32) {
+    value = buf.readBits(bitCount) + min;
+  } else {
+    const high = BigInt(buf.readBits(bitCount - 32));
+    const low = BigInt(buf.readBits(32));
+    value = Number((high << 32n) + low + BigInt(min));
+  }
+  // Spare bit patterns are not a valid encoding of anything.
+  if (value > max) {
+    throw new Error(`Decoded value ${value} out of constrained range [${min}, ${max}]`);
+  }
+  return value;
 }
 
 /**
@@ -243,8 +252,7 @@ export function encodeSemiConstrainedWholeNumber(
   if (value < min) {
     throw new Error(`Value ${value} below minimum ${min}`);
   }
-  const offset = value - min;
-  const bytes = unsignedIntToBytes(offset);
+  const bytes = unsignedIntToBytes(BigInt(value) - BigInt(min));
   encodeUnconstrainedLength(buf, bytes.length);
   buf.writeOctets(bytes);
 }
@@ -257,7 +265,7 @@ export function decodeSemiConstrainedWholeNumber(
 ): number {
   const len = decodeUnconstrainedLength(buf);
   const bytes = buf.readOctets(len);
-  return bytesToUnsignedInt(bytes) + min;
+  return toSafeNumber(bytesToUnsignedInt(bytes) + BigInt(min));
 }
 
 /**
@@ -267,7 +275,7 @@ export function decodeSemiConstrainedWholeNumber(
 export function encodeUnconstrainedWholeNumber(
   buf: BitBuffer, value: number
 ): void {
-  const bytes = signedIntToBytes(value);
+  const bytes = signedIntToBytes(BigInt(value));
   encodeUnconstrainedLength(buf, bytes.length);
   buf.writeOctets(bytes);
 }
@@ -278,76 +286,47 @@ export function encodeUnconstrainedWholeNumber(
 export function decodeUnconstrainedWholeNumber(buf: BitBuffer): number {
   const len = decodeUnconstrainedLength(buf);
   const bytes = buf.readOctets(len);
-  return bytesToSignedInt(bytes);
+  return toSafeNumber(bytesToSignedInt(bytes));
+}
+
+/** Convert to a number, refusing to round. */
+function toSafeNumber(value: bigint): number {
+  const result = Number(value);
+  if (!Number.isSafeInteger(result)) {
+    throw new Error(`Decoded INTEGER ${value} is beyond 2^53, which is not supported`);
+  }
+  return result;
 }
 
 /** Convert unsigned integer to minimum-width big-endian byte array. */
-function unsignedIntToBytes(value: number): Uint8Array {
-  if (value === 0) return new Uint8Array([0]);
-  const bytes: number[] = [];
-  let v = value;
-  while (v > 0) {
-    bytes.unshift(v & 0xff);
-    v = Math.floor(v / 256);
-  }
-  return new Uint8Array(bytes);
+function unsignedIntToBytes(value: bigint): Uint8Array {
+  const hex = value.toString(16);
+  const padded = hex.length % 2 ? `0${hex}` : hex;
+  return Uint8Array.from(padded.match(/../g)!, byte => parseInt(byte, 16));
 }
 
 /** Convert big-endian bytes to unsigned integer. */
-function bytesToUnsignedInt(bytes: Uint8Array): number {
-  let result = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    result = result * 256 + bytes[i];
+function bytesToUnsignedInt(bytes: Uint8Array): bigint {
+  let result = 0n;
+  for (const byte of bytes) {
+    result = (result << 8n) | BigInt(byte);
   }
   return result;
 }
 
 /** Convert signed integer to minimum-width big-endian two's complement byte array. */
-function signedIntToBytes(value: number): Uint8Array {
-  if (value === 0) return new Uint8Array([0]);
-  if (value > 0) {
-    const bytes = unsignedIntToBytes(value);
-    // If high bit is set, prepend a zero byte
-    if (bytes[0] & 0x80) {
-      const result = new Uint8Array(bytes.length + 1);
-      result.set(bytes, 1);
-      return result;
-    }
-    return bytes;
-  }
-  // Negative value: extract bytes via arithmetic right shift
-  // (dividing, because >> truncates to 32 bits)
-  const bytes: number[] = [];
-  let v = value;
-  while (v < -1) {
-    bytes.unshift(v & 0xff);
-    v = Math.floor(v / 256);
-  }
-  bytes.unshift(v & 0xff); // leading 0xff for sign
-  // Trim redundant leading 0xff bytes (sign extension)
-  while (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0x80)) {
-    bytes.shift();
-  }
-  return new Uint8Array(bytes);
+function signedIntToBytes(value: bigint): Uint8Array {
+  let bits = 8;
+  while (BigInt.asIntN(bits, value) !== value) bits += 8;
+  const bytes = unsignedIntToBytes(BigInt.asUintN(bits, value));
+  const result = new Uint8Array(bits / 8);
+  result.set(bytes, result.length - bytes.length);
+  return result;
 }
 
 /** Convert big-endian two's complement bytes to signed integer. */
-function bytesToSignedInt(bytes: Uint8Array): number {
-  if (bytes.length === 0) return 0;
-  const isNegative = (bytes[0] & 0x80) !== 0;
-  if (!isNegative) return bytesToUnsignedInt(bytes);
-  // Invert bits and add 1 to get absolute value
-  const inverted = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) {
-    inverted[i] = ~bytes[i] & 0xff;
-  }
-  let carry = 1;
-  for (let i = inverted.length - 1; i >= 0 && carry; i--) {
-    const sum = inverted[i] + carry;
-    inverted[i] = sum & 0xff;
-    carry = sum >> 8;
-  }
-  return -bytesToUnsignedInt(inverted);
+function bytesToSignedInt(bytes: Uint8Array): bigint {
+  return BigInt.asIntN(bytes.length * 8, bytesToUnsignedInt(bytes));
 }
 
 /**

@@ -25,6 +25,9 @@ export class OctetStringCodec implements Codec<Uint8Array> {
   }
 
   encode(buffer: BitBuffer, value: Uint8Array): void {
+    if (typeof value === 'string') {
+      throw new Error('OCTET STRING: expected bytes, got a string');
+    }
     encodeSize(buffer, value.length, this.constraints, 'OCTET STRING length');
     buffer.writeOctets(value);
   }

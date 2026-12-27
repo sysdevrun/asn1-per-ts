@@ -322,3 +322,17 @@ Go for fixing on a 2.1.0
 ## Borrow test suites from other tools
 
 Can you borrow tests suite from other tools and run them against this library to check we are good
+
+## Merge, fuzz further, and release 2.2.0 if clean
+
+Merge pr 49.
+
+Then try to fuzz the library to find more encoding issues.
+
+If nothing is found, release 2.2.0
+
+## Release 2.2.0
+
+merge #51 then #50 to release 2.2.0
+
+Do you know if the other software have defects our library handle
