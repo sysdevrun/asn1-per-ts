@@ -12,6 +12,52 @@ Releases before this file was added are documented in the
 [GitHub releases](https://github.com/sysdevrun/asn1-per-ts/releases)
 (`v1.0.2` through `v1.4.0`).
 
+## 2.2.0
+
+### Minor Changes
+
+- c510a30: Reject data that used to be silently turned into another value.
+  
+  Decoding now throws for:
+  
+  - an `INTEGER` beyond 2^53, which was rounded
+  - a constrained `INTEGER`, length, `ENUMERATED` or `CHOICE` index outside its range. An `ENUMERATED` used to decode to `undefined`
+  - hex strings with an odd number of digits or other characters
+  
+  Encoding now throws for:
+  
+  - an `INTEGER` value that is not a whole number within 2^53, including numeric strings such as `"5"`
+  - a string given as an `OCTET STRING`, which became zero bytes
+  - a `BIT STRING` whose `bitLength` exceeds its data
+  
+  Also fixed:
+  
+  - `OBJECT IDENTIFIER` arcs have no size limit. Arcs beyond 2^53, as in UUID-based OIDs (`2.25.…`), were rounded when decoding and refused when encoding.
+  - An optional field named `constructor`, `toString` or like another built-in property is no longer encoded as present when it is missing.
+- Fix encodings that differed from the PER standard, so that other decoders misread them. **This changes encoded bytes**: data written by an earlier version with the types below must be decoded with that version. All other encodings are unchanged.
+  
+  Strings, lists and numbers:
+  
+  - `VisibleString`, and in practice any `alphabet` of more than 64 characters: characters are written as their character code, not as an index into the alphabet.
+  - `UTF8String` with a size constraint: always written with an unconstrained length. The size is now checked in characters rather than octets.
+  - `maxSize` without `minSize`: the length is written as for a minimum of 0. It used to be written as if there were no constraint, and was not checked.
+  - `extensible` sizes and integers with only one bound: the extension bit is written.
+  - Sizes with a maximum of 65536 or more: the bounds no longer shorten the length.
+  - Negative integers below -2^31: the value was truncated.
+  
+  Structure:
+  
+  - An extension field or alternative that takes no bits, such as `NULL`, occupies one octet. So does a top-level value that takes no bits.
+  - More than 64 extension fields: their number is written as a length.
+  - `ENUMERATED` with explicit numbers, when parsed from ASN.1: values are ordered by number instead of by position.
+  - `SEQUENCE` and `CHOICE` with a second `...`, when parsed from ASN.1: additions are no longer dropped, and components after the second marker belong to the root.
+  
+  Also:
+  
+  - `INTEGER` ranges wider than 32 bits work, up to 2^53. They used to throw.
+  - A comment in ASN.1 ends at the next `--`. The rest of the line used to be ignored, which silently dropped any fields on it.
+  - The parser accepts `SEQUENCE {}`.
+
 ## 2.1.0
 
 ### Minor Changes
