@@ -346,3 +346,9 @@ Check if the issues are real. The reporter may be wrong so double check against 
 For now fix issues only, don't implement new types or features.
 
 Once done, check what the tests vectors has revealed as bugs and do the same thing
+
+## Recheck against the 2021 edition of X.691
+
+Here is the file
+
+(T-REC-X.691-202102, sent after hearing that the fixes had only been checked against the 2002 edition)

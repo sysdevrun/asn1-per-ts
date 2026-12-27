@@ -11,6 +11,7 @@ Encoding, for schemas parsed from ASN.1:
 
 Encoding, for every schema:
 
+- `extensible` without any bound, as in `INTEGER (MIN..MAX, ...)` or `SIZE (MIN..MAX, ...)`: the extension bit is written. The marker used to be ignored.
 - An extension field given with its `DEFAULT` value is left out, as in the root of a `SEQUENCE`.
 
 Decoding:

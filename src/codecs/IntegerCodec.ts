@@ -47,10 +47,9 @@ export class IntegerCodec implements Codec<number> {
     return constrainedWholeNumberBitCount(this.constraints.min!, this.constraints.max!);
   }
 
-  /** `extensible` only means something when there is a range to extend. */
+  /** Even without bounds: INTEGER (MIN..MAX, ...) has the extension bit, always 0. */
   private get isExtensible(): boolean {
-    const { min, max, extensible } = this.constraints;
-    return extensible === true && (min !== undefined || max !== undefined);
+    return this.constraints.extensible === true;
   }
 
   encode(buffer: BitBuffer, value: number): void {

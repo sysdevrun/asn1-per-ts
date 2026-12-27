@@ -146,12 +146,11 @@ export interface SizeConstraints {
 }
 
 function sizeBounds(size: SizeConstraints): { min: number; max: number; extensible: boolean } {
-  const constrained =
-    size.fixedSize !== undefined || size.minSize !== undefined || size.maxSize !== undefined;
   return {
     min: size.fixedSize ?? size.minSize ?? 0,
     max: size.fixedSize ?? size.maxSize ?? Infinity,
-    extensible: constrained && size.extensible === true,
+    // Even without bounds: SIZE (MIN..MAX, ...) has the extension bit, always 0.
+    extensible: size.extensible === true,
   };
 }
 

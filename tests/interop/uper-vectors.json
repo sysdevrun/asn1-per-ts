@@ -269,6 +269,25 @@
     "note": "asn1tools does not support an extensible constraint without an upper bound"
   },
   {
+    "type": "INTEGER (MIN..MAX, ...)",
+    "value": 5,
+    "hex": "008280",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "OCTET STRING (SIZE (MIN..MAX, ...))",
+    "value": {
+      "hex": "01"
+    },
+    "hex": "008080",
+    "note": "asn1tools does not support an extensible constraint without an upper bound"
+  },
+  {
+    "type": "IA5String (SIZE (MIN..MAX, ...))",
+    "value": "a",
+    "hex": "00e1"
+  },
+  {
     "type": "OBJECT IDENTIFIER",
     "value": "1.2.840.113549",
     "hex": "062a864886f70d"
